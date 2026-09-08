@@ -636,6 +636,8 @@ body {
 
 .fp-layout.is-editing #layers-body {
   display: flex !important;
+  flex-direction: column !important;
+  overflow-y: auto !important;
 }
 
 /* Left sidebar deprecated: all tools & pickers live in right dock (.fp-explorer) */
