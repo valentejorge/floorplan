@@ -968,6 +968,37 @@ body {
   background: transparent;
 }
 
+/* ── Selected Item Bar (Edit Mode Floating Action Dock) ─────────────── */
+.fp-selected-item-bar {
+  padding: 10px 12px;
+  background: var(--fp-bg-sidebar);
+  border-top: 1px solid var(--fp-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.fp-selected-item-bar__title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--fp-text-muted);
+}
+
+.fp-selected-item-bar__name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fp-text);
+  margin-bottom: 2px;
+}
+
+.fp-selected-item-bar__actions {
+  display: flex;
+  gap: 6px;
+}
+
 /* ── Properties Panel ────────────────────────────────────────────── */
 .fp-properties.is-hidden,
 .is-editing #properties-panel {

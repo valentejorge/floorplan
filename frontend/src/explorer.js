@@ -312,10 +312,74 @@ export function selectNodeById(nodeId) {
     tr.nodes([node]);
     tr.getLayer().batchDraw();
     updateProperties(node);
+    renderSelectedItemBar(node);
     if (onSelectCallback) onSelectCallback(node);
+  } else {
+    renderSelectedItemBar(null);
   }
 
   refreshExplorer();
+}
+
+/**
+ * Render floating action bar for selected items in Edit Mode (Option B dock)
+ */
+function renderSelectedItemBar(node) {
+  const explorerPanel = document.getElementById('explorer-panel');
+  if (!explorerPanel) return;
+
+  let bar = document.getElementById('selected-item-bar');
+  const isEditing = document.getElementById('main-layout')?.classList.contains('is-editing');
+
+  if (!node || !isEditing) {
+    if (bar) bar.remove();
+    return;
+  }
+
+  const entityData = node.getAttr('entityData') || node.getAttr('assetData') || {};
+  const isFurniture = node.name() === 'furniture' || entityData.layer === 'furniture' || !!entityData.layout || !!entityData.assigned_hardware;
+  let displayName = entityData.name || entityData.hardware_name;
+  if (!displayName) {
+    if (entityData.wallType) displayName = `${entityData.wallType.charAt(0).toUpperCase() + entityData.wallType.slice(1)} Wall`;
+    else displayName = 'Selected Object';
+  }
+
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'selected-item-bar';
+    bar.className = 'fp-selected-item-bar';
+    explorerPanel.appendChild(bar);
+  }
+
+  bar.innerHTML = `
+    <div class="fp-selected-item-bar__title">Selection</div>
+    <div class="fp-selected-item-bar__name">${displayName}</div>
+    <div class="fp-selected-item-bar__actions">
+      ${isFurniture ? `
+      <button id="btn-bar-configure" class="fp-btn fp-btn--primary fp-btn--sm" style="flex:1;">
+        Configure Layout
+      </button>
+      ` : ''}
+      <button id="btn-bar-delete" class="fp-btn fp-btn--danger fp-btn--sm" style="padding: 4px 10px;">
+        Delete
+      </button>
+    </div>
+  `;
+
+  document.getElementById('btn-bar-configure')?.addEventListener('click', () => {
+    if (typeof window.openAssetMicroEdit === 'function') {
+      window.openAssetMicroEdit(node);
+    }
+  });
+
+  document.getElementById('btn-bar-delete')?.addEventListener('click', () => {
+    node.destroy();
+    getTransformer().nodes([]);
+    getTransformer().getLayer()?.batchDraw();
+    if (bar) bar.remove();
+    refreshExplorer();
+    import('./history.js').then(({ commitHistory }) => commitHistory());
+  });
 }
 
 /**
@@ -326,6 +390,7 @@ export function clearSelection() {
   getTransformer().nodes([]);
   getTransformer().getLayer().batchDraw();
   updateProperties(null);
+  renderSelectedItemBar(null);
   refreshExplorer();
 }
 

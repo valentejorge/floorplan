@@ -8,12 +8,22 @@ import { notify } from './notify.js';
 export function bindToolbar() {
   const buttons = document.querySelectorAll('.fp-tool-btn[data-tool]');
   
-  const panels = {
+  const getPanels = () => ({
     furniture: document.getElementById('furniture-catalog-panel'),
     assets: document.getElementById('assets-catalog-panel'),
-    floor: document.getElementById('floor-color-picker'),
-    wall: document.getElementById('wall-type-picker')
-  };
+    floor: document.getElementById('floor-color-picker') || document.getElementById('floor-catalog-panel'),
+    wall: document.getElementById('wall-type-picker') || document.getElementById('wall-catalog-panel')
+  });
+
+  // Bind close buttons for overlay panels
+  ['btn-close-floor', 'btn-close-wall', 'btn-close-assets'].forEach(id => {
+    document.getElementById(id)?.addEventListener('click', () => {
+      const pMap = getPanels();
+      Object.values(pMap).forEach(p => { if (p) p.style.display = 'none'; });
+      buttons.forEach(b => b.classList.remove('active'));
+      document.querySelector('.fp-tool-btn[data-tool="select"]')?.classList.add('active');
+    });
+  });
 
   buttons.forEach(btn => {
     btn.addEventListener('click', () => {
@@ -24,6 +34,7 @@ export function bindToolbar() {
 
       const titleEl = document.getElementById('right-panel-title');
       const isEditing = document.getElementById('main-layout')?.classList.contains('is-editing');
+      const panels = getPanels();
 
       // Hide all overlay sub-views inside .fp-explorer
       ['furniture', 'floor', 'wall', 'assets'].forEach(k => {
