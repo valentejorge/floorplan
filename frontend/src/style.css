@@ -1820,40 +1820,91 @@ textarea:focus-visible,
   border-color: var(--fp-primary);
 }
 
-/* ── Wall Type Picker ────────────────────────────────────────────── */
-.fp-wall-picker {
+/* ── Floor & Wall Overlay Pickers (Unified Design System) ───────────────── */
+.fp-picker-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
 }
 
-
-
+.fp-floor-option,
 .fp-wall-option {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  border-radius: 4px;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--fp-border, #e2e8f0);
+  border-radius: 8px;
+  background: #ffffff;
   cursor: pointer;
-  font-size: 11px;
-  color: var(--fp-text);
+  transition: all 0.15s ease-in-out;
+  user-select: none;
 }
 
+.fp-floor-option:hover,
 .fp-wall-option:hover {
-  background: #f8f9fa;
+  border-color: var(--fp-primary, #961b7e);
+  background: #f8fafc;
 }
 
+.fp-floor-option.active,
 .fp-wall-option.active {
-  background: var(--fp-primary-soft);
-  color: var(--fp-primary);
-  font-weight: 600;
+  border-color: var(--fp-primary, #961b7e);
+  background: rgba(150, 27, 126, 0.05);
+  box-shadow: 0 0 0 1px var(--fp-primary, #961b7e);
 }
 
-.fp-wall-option__line {
-  width: 30px;
-  height: 4px;
+.fp-picker-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fp-text, #1e293b);
+  flex: 1;
+}
+
+.fp-floor-option.active .fp-picker-label,
+.fp-wall-option.active .fp-picker-label {
+  font-weight: 600;
+  color: var(--fp-primary, #961b7e);
+}
+
+.fp-floor-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+  flex-shrink: 0;
+}
+
+.fp-wall-preview {
+  width: 36px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fp-wall-preview--exterior {
+  height: 8px;
+  background: #2d3748;
   border-radius: 2px;
+  width: 36px;
+}
+
+.fp-wall-preview--interior {
+  height: 4px;
+  background: #a0aec0;
+  border-radius: 2px;
+  width: 36px;
+}
+
+.fp-wall-preview--glass {
+  height: 3px;
+  border-top: 2px dashed #63b3ed;
+  width: 36px;
 }
 
 /* ── Scrollbar ───────────────────────────────────────────────────── */

@@ -182,52 +182,66 @@
           </div>
         </div>
 
-        <!-- ── Floor Zone Picker ─────────────────────────────────────────── -->
-        <div id="floor-color-picker" class="fp-overlay-panel" style="display:none;">
+        <!-- ── Floor Color Panel ─────────────────────────────────────── -->
+        <div id="floor-catalog-panel" class="fp-overlay-panel" style="display:none;">
           <div class="fp-panel-header fp-explorer__header">
             <h3 class="fp-panel-title">Floor Styles</h3>
+            <button id="btn-close-floor" class="fp-panel-close">&times;</button>
           </div>
-          <div class="fp-picker-body">
+          <div id="floor-color-picker" class="fp-picker-body">
             <div class="fp-floor-option active" data-color="#9ab8a0">
-              <div class="fp-wall-option__line fp-swatch-strip" style="background:#9ab8a0;"></div>
-              Carpet Green
+              <div class="fp-floor-swatch" style="background:#9ab8a0;"></div>
+              <span class="fp-picker-label">Carpet Green</span>
             </div>
             <div class="fp-floor-option" data-color="#d4cfc4">
-              <div class="fp-wall-option__line fp-swatch-strip" style="background:#d4cfc4;"></div>
-              Tile Beige
+              <div class="fp-floor-swatch" style="background:#d4cfc4;"></div>
+              <span class="fp-picker-label">Tile Beige</span>
             </div>
             <div class="fp-floor-option" data-color="#8fa8c8">
-              <div class="fp-wall-option__line fp-swatch-strip" style="background:#8fa8c8;"></div>
-              Corporate Blue
+              <div class="fp-floor-swatch" style="background:#8fa8c8;"></div>
+              <span class="fp-picker-label">Corporate Blue</span>
             </div>
             <div class="fp-floor-option" data-color="#c4b896">
-              <div class="fp-wall-option__line fp-swatch-strip" style="background:#c4b896;"></div>
-              Wood Floor
+              <div class="fp-floor-swatch" style="background:#c4b896;"></div>
+              <span class="fp-picker-label">Wood Floor</span>
             </div>
             <div class="fp-floor-option" data-color="#bbb">
-              <div class="fp-wall-option__line fp-swatch-strip" style="background:#bbb;"></div>
-              Concrete
+              <div class="fp-floor-swatch" style="background:#bbb;"></div>
+              <span class="fp-picker-label">Concrete</span>
+            </div>
+            <div class="fp-floor-option" data-color="#e8e0d0">
+              <div class="fp-floor-swatch" style="background:#e8e0d0;"></div>
+              <span class="fp-picker-label">White Tile</span>
+            </div>
+            <div class="fp-floor-option" data-color="#7a9a8a">
+              <div class="fp-floor-swatch" style="background:#7a9a8a;"></div>
+              <span class="fp-picker-label">Dark Carpet</span>
+            </div>
+            <div class="fp-floor-option" data-color="#dbb8a0">
+              <div class="fp-floor-swatch" style="background:#dbb8a0;"></div>
+              <span class="fp-picker-label">Terracotta</span>
             </div>
           </div>
         </div>
 
-        <!-- ── Wall Type Picker ─────────────────────────────────────────── -->
-        <div id="wall-type-picker" class="fp-overlay-panel" style="display:none;">
+        <!-- ── Wall Type Panel ─────────────────────────────────────── -->
+        <div id="wall-catalog-panel" class="fp-overlay-panel" style="display:none;">
           <div class="fp-panel-header fp-explorer__header">
             <h3 class="fp-panel-title">Wall Styles</h3>
+            <button id="btn-close-wall" class="fp-panel-close">&times;</button>
           </div>
-          <div class="fp-picker-body">
+          <div id="wall-type-picker" class="fp-picker-body">
             <div class="fp-wall-option active" data-type="exterior">
-              <div class="fp-wall-option__line fp-wall-strip-exterior"></div>
-              Exterior
+              <div class="fp-wall-preview fp-wall-preview--exterior"></div>
+              <span class="fp-picker-label">Exterior Wall</span>
             </div>
             <div class="fp-wall-option" data-type="interior">
-              <div class="fp-wall-option__line fp-wall-strip-interior"></div>
-              Interior
+              <div class="fp-wall-preview fp-wall-preview--interior"></div>
+              <span class="fp-picker-label">Interior Partition</span>
             </div>
             <div class="fp-wall-option" data-type="glass">
-              <div class="fp-wall-option__line fp-wall-strip-glass"></div>
-              Glass
+              <div class="fp-wall-preview fp-wall-preview--glass"></div>
+              <span class="fp-picker-label">Glass Wall</span>
             </div>
           </div>
         </div>
