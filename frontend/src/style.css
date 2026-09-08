@@ -912,6 +912,7 @@ body {
   opacity: 1;
 }
 
+.fp-layer-btn-edit,
 .fp-layer-btn-rename,
 .fp-layer-btn-delete {
   background: transparent;
@@ -926,6 +927,7 @@ body {
   transition: color 0.15s, background 0.15s;
 }
 
+.fp-layer-btn-edit:hover,
 .fp-layer-btn-rename:hover {
   background: #f1f5f9;
   color: var(--fp-primary, #961b7e);
@@ -2014,11 +2016,42 @@ textarea:focus-visible,
   box-shadow: 0 0 0 1px var(--fp-primary, #961b7e);
 }
 
+.fp-explorer__item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fp-text, #1e293b);
+  line-height: 1.3;
+}
+
+.fp-layer-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out;
+}
+
+.fp-explorer__item:hover .fp-layer-actions,
+.fp-explorer__item.selected .fp-layer-actions,
+.fp-explorer__item.active .fp-layer-actions {
+  opacity: 1;
+}
+
 .fp-picker-label {
   font-size: 12px;
   font-weight: 500;
   color: var(--fp-text, #1e293b);
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .fp-floor-option.active .fp-picker-label,
