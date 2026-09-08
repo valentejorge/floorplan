@@ -1810,7 +1810,9 @@ textarea:focus-visible,
 
 .fp-panel-header,
 .fp-explorer__header {
-  padding: 10px 14px 8px 14px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 14px !important;
   border-bottom: 1px solid var(--fp-border, #e2e8f0) !important;
   border-top: none !important;
   border-left: none !important;
@@ -1823,7 +1825,7 @@ textarea:focus-visible,
   flex-shrink: 0;
   background: transparent !important;
   box-shadow: none !important;
-  box-sizing: border-box;
+  box-sizing: border-box !important;
 }
 
 .fp-panel-title,
@@ -1835,7 +1837,7 @@ textarea:focus-visible,
   letter-spacing: 0.8px !important;
   margin: 0 !important;
   padding: 0 !important;
-  line-height: 1.2 !important;
+  line-height: 1 !important;
 }
 
 .fp-panel-close {
@@ -1843,9 +1845,11 @@ textarea:focus-visible,
   border: none;
   color: var(--fp-text-muted, #64748b);
   cursor: pointer;
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1;
-  padding: 4px 6px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
   border-radius: 4px;
   display: flex;
   align-items: center;
