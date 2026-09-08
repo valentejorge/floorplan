@@ -638,6 +638,8 @@ body {
   display: flex !important;
   flex-direction: column !important;
   overflow-y: auto !important;
+  padding: 12px !important;
+  gap: 6px !important;
 }
 
 /* Left sidebar deprecated: all tools & pickers live in right dock (.fp-explorer) */
@@ -1946,6 +1948,32 @@ textarea:focus-visible,
 }
 
 /* Vertical List Option Cards (Floor, Wall, Asset, Layer) */
+.fp-explorer__category {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--fp-text-muted, #64748b);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  margin-bottom: 6px;
+  padding: 0 4px;
+  user-select: none;
+}
+
+.fp-explorer__category:first-child {
+  margin-top: 4px;
+}
+
+.fp-explorer__category-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
 .fp-picker-body {
   flex: 1;
   overflow-y: auto;
