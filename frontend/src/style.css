@@ -936,6 +936,7 @@ body {
   opacity: 1;
 }
 
+.fp-layer-btn-rename,
 .fp-layer-btn-delete {
   background: transparent;
   border: none;
@@ -947,6 +948,11 @@ body {
   align-items: center;
   justify-content: center;
   transition: color 0.15s, background 0.15s;
+}
+
+.fp-layer-btn-rename:hover {
+  background: #f1f5f9;
+  color: var(--fp-primary, #961b7e);
 }
 
 .fp-layer-btn-delete:hover {

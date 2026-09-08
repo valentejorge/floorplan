@@ -243,6 +243,12 @@ export function refreshExplorer() {
               Configure
             </button>
             ` : ''}
+            <button class="fp-layer-btn-rename" title="Rename Item">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+              </svg>
+            </button>
             <button class="fp-layer-btn-delete" title="Delete Item">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="3 6 5 6 21 6"></polyline>
@@ -258,6 +264,70 @@ export function refreshExplorer() {
           ${actionsHtml}
         `;
 
+        const nameEl = item.querySelector('.fp-explorer__item-name');
+
+        const triggerRename = () => {
+          if (!nameEl || nameEl.querySelector('input')) return;
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'fp-layer-name-input';
+          input.value = displayName;
+          input.style.cssText = `
+            width: 100%;
+            border: 1px solid var(--fp-primary, #961b7e);
+            border-radius: 4px;
+            padding: 1px 5px;
+            font-size: 11px;
+            font-weight: 500;
+            outline: none;
+            background: #fff;
+            color: var(--fp-text, #1e293b);
+          `;
+
+          nameEl.innerHTML = '';
+          nameEl.appendChild(input);
+          input.focus();
+          input.select();
+
+          let isSaved = false;
+          const save = () => {
+            if (isSaved) return;
+            isSaved = true;
+            const newName = input.value.trim();
+            if (newName && newName !== displayName) {
+              const entityData = node.getAttr('entityData') || {};
+              const assetData = node.getAttr('assetData') || {};
+              entityData.name = newName;
+              assetData.name = newName;
+              node.setAttr('entityData', entityData);
+              if (node.getAttr('assetData')) node.setAttr('assetData', assetData);
+
+              node.getLayer()?.batchDraw();
+              import('./history.js').then(({ commitHistory }) => commitHistory());
+            }
+            refreshExplorer();
+          };
+
+          const cancel = () => {
+            if (isSaved) return;
+            isSaved = true;
+            nameEl.textContent = displayName;
+          };
+
+          input.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') save();
+            if (e.key === 'Escape') cancel();
+          });
+          input.addEventListener('blur', save);
+        };
+
+        // Double click to rename
+        nameEl?.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          triggerRename();
+        });
+
         item.addEventListener('click', (e) => {
           // Delete button clicked
           if (e.target.closest('.fp-layer-btn-delete')) {
@@ -267,6 +337,13 @@ export function refreshExplorer() {
             getTransformer().getLayer()?.batchDraw();
             refreshExplorer();
             import('./history.js').then(({ commitHistory }) => commitHistory());
+            return;
+          }
+
+          // Rename button clicked
+          if (e.target.closest('.fp-layer-btn-rename')) {
+            e.stopPropagation();
+            triggerRename();
             return;
           }
 
