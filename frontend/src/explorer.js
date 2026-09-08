@@ -43,6 +43,11 @@ export async function assignHardwareToNode(node, hardwareData) {
   // 3. Add hardware to the node's state
   data.assigned_hardware.push(hardwareData);
   
+  // Auto-set name from host if not custom set
+  if (!data.name && hardwareData) {
+    data.name = hardwareData.hardware_name || hardwareData.name;
+  }
+  
   // 4. Auto-set device visual skin if none is set
   if (!data.layout.device || data.layout.device === 'none') {
     data.layout.device = 'desktop_single';
@@ -191,7 +196,6 @@ export function refreshExplorer() {
         const className = child.className || '';
         if (name === 'transformer' || name === 'gridLayer' || name === 'pulse' || className === 'Transformer') return;
 
-        // If it's a sub-container group (like wallsLayer or zonesLayer inside architectureLayer), unpack its children!
         if (className === 'Group' && (name === 'wallsLayer' || name === 'zonesLayer' || name === 'architectureLayer')) {
           child.getChildren().forEach(sub => {
             if (sub && sub.name() !== 'transformer') nodes.push(sub);
@@ -216,8 +220,11 @@ export function refreshExplorer() {
         const data = node.getAttr('entityData') || node.getAttr('assetData') || {};
         const id = node.id() || ('node_' + Math.random().toString(36).substr(2, 6));
         
-        let displayName = data.name || data.hardware_name;
-        if (!displayName || displayName === 'Wall') {
+        let displayName = data.name;
+        if (!displayName && data.assigned_hardware && data.assigned_hardware.length > 0) {
+          displayName = data.assigned_hardware[0].hardware_name || data.assigned_hardware[0].name;
+        }
+        if (!displayName) {
           if (data.wallType) displayName = `${data.wallType.charAt(0).toUpperCase() + data.wallType.slice(1)} Wall`;
           else if (node.name() === 'furniture') displayName = 'Furniture Desk';
           else if (node.name() === 'door') displayName = 'Door';
@@ -225,19 +232,22 @@ export function refreshExplorer() {
         }
 
         const item = document.createElement('div');
-        item.className = 'fp-explorer__item' + (id === selectedNodeId ? ' active' : '');
+        item.className = 'fp-explorer__item' + (id === selectedNodeId ? ' selected' : '');
         item.dataset.id = id;
         const isFurniture = node.name() === 'furniture' || data.layer === 'furniture' || !!data.assigned_hardware || !!data.layout;
         
         let actionsHtml = `
-          <div class="fp-layer-actions" style="display:flex;align-items:center;gap:6px;">
+          <div class="fp-layer-actions">
             ${isFurniture ? `
             <button class="fp-btn fp-btn--primary fp-btn--sm fp-layer-btn-edit" style="padding: 2px 8px; font-size: 10px; height: auto;" title="Configure Layout">
               Configure
             </button>
             ` : ''}
-            <button class="fp-layer-btn" title="Toggle Visibility">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            <button class="fp-layer-btn-delete" title="Delete Item">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg>
             </button>
           </div>
         `;
@@ -249,14 +259,27 @@ export function refreshExplorer() {
         `;
 
         item.addEventListener('click', (e) => {
-          // If Configure button was clicked, open micro edit modal
+          // Delete button clicked
+          if (e.target.closest('.fp-layer-btn-delete')) {
+            e.stopPropagation();
+            node.destroy();
+            getTransformer().nodes([]);
+            getTransformer().getLayer()?.batchDraw();
+            refreshExplorer();
+            import('./history.js').then(({ commitHistory }) => commitHistory());
+            return;
+          }
+
+          // Configure button clicked
           if (e.target.closest('.fp-layer-btn-edit')) {
+            e.stopPropagation();
             if (typeof window.openAssetMicroEdit === 'function') {
               window.openAssetMicroEdit(node);
             }
             return;
           }
 
+          // Select node on canvas
           const layout = document.getElementById('main-layout');
           if (layout && layout.classList.contains('is-editing')) {
             import('./engine.js').then(({ getTransformer }) => {
@@ -312,75 +335,28 @@ export function selectNodeById(nodeId) {
     tr.nodes([node]);
     tr.getLayer().batchDraw();
     updateProperties(node);
-    renderSelectedItemBar(node);
     if (onSelectCallback) onSelectCallback(node);
-  } else {
-    renderSelectedItemBar(null);
   }
 
-  refreshExplorer();
+  // Highlight item in Layers Tree and scroll into view
+  const layersBody = document.getElementById('layers-body');
+  if (layersBody) {
+    const items = layersBody.querySelectorAll('.fp-explorer__item');
+    items.forEach(el => {
+      if (el.dataset.id === nodeId) {
+        el.classList.add('selected');
+        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      } else {
+        el.classList.remove('selected');
+      }
+    });
+  }
 }
 
 /**
- * Render floating action bar for selected items in Edit Mode (Option B dock)
+ * Deprecated selection bar (no-op)
  */
-function renderSelectedItemBar(node) {
-  const explorerPanel = document.getElementById('explorer-panel');
-  if (!explorerPanel) return;
-
-  let bar = document.getElementById('selected-item-bar');
-  const isEditing = document.getElementById('main-layout')?.classList.contains('is-editing');
-
-  if (!node || !isEditing) {
-    if (bar) bar.remove();
-    return;
-  }
-
-  const entityData = node.getAttr('entityData') || node.getAttr('assetData') || {};
-  const isFurniture = node.name() === 'furniture' || entityData.layer === 'furniture' || !!entityData.layout || !!entityData.assigned_hardware;
-  let displayName = entityData.name || entityData.hardware_name;
-  if (!displayName) {
-    if (entityData.wallType) displayName = `${entityData.wallType.charAt(0).toUpperCase() + entityData.wallType.slice(1)} Wall`;
-    else displayName = 'Selected Object';
-  }
-
-  if (!bar) {
-    bar = document.createElement('div');
-    bar.id = 'selected-item-bar';
-    bar.className = 'fp-selected-item-bar';
-    explorerPanel.appendChild(bar);
-  }
-
-  bar.innerHTML = `
-    <div class="fp-selected-item-bar__title">Selection</div>
-    <div class="fp-selected-item-bar__name">${displayName}</div>
-    <div class="fp-selected-item-bar__actions">
-      ${isFurniture ? `
-      <button id="btn-bar-configure" class="fp-btn fp-btn--primary fp-btn--sm" style="flex:1;">
-        Configure Layout
-      </button>
-      ` : ''}
-      <button id="btn-bar-delete" class="fp-btn fp-btn--danger fp-btn--sm" style="padding: 4px 10px;">
-        Delete
-      </button>
-    </div>
-  `;
-
-  document.getElementById('btn-bar-configure')?.addEventListener('click', () => {
-    if (typeof window.openAssetMicroEdit === 'function') {
-      window.openAssetMicroEdit(node);
-    }
-  });
-
-  document.getElementById('btn-bar-delete')?.addEventListener('click', () => {
-    node.destroy();
-    getTransformer().nodes([]);
-    getTransformer().getLayer()?.batchDraw();
-    if (bar) bar.remove();
-    refreshExplorer();
-    import('./history.js').then(({ commitHistory }) => commitHistory());
-  });
-}
+function renderSelectedItemBar() {}
 
 /**
  * Clear selection.
@@ -388,10 +364,12 @@ function renderSelectedItemBar(node) {
 export function clearSelection() {
   selectedNodeId = null;
   getTransformer().nodes([]);
-  getTransformer().getLayer().batchDraw();
+  getTransformer().getLayer()?.batchDraw();
   updateProperties(null);
-  renderSelectedItemBar(null);
-  refreshExplorer();
+  const layersBody = document.getElementById('layers-body');
+  if (layersBody) {
+    layersBody.querySelectorAll('.fp-explorer__item.selected').forEach(el => el.classList.remove('selected'));
+  }
 }
 
 export function getSelectedNodeId() {

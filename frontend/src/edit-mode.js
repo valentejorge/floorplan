@@ -189,6 +189,13 @@ export function bindModeToggle() {
       
       const furniturePanel = document.getElementById('furniture-catalog-panel');
       if (furniturePanel) furniturePanel.style.display = 'none';
+
+      // Close layout config modal if open
+      const assetEditModal = document.getElementById('asset-edit-modal');
+      if (assetEditModal) assetEditModal.classList.remove('visible');
+
+      // Clear selection
+      import('./explorer.js').then(({ clearSelection }) => clearSelection());
       
       document.querySelectorAll('.fp-tool-btn').forEach(b => b.classList.remove('active'));
       document.querySelector('.fp-tool-btn[data-tool="select"]')?.classList.add('active');
