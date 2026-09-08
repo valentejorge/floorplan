@@ -158,15 +158,15 @@
       <aside class="fp-explorer" id="explorer-panel">
 
         <!-- ── IT Assets Catalog Panel ─────────────────────────────────────── -->
-        <div id="assets-catalog-panel" class="fp-overlay-panel">
+        <div id="assets-catalog-panel" class="fp-overlay-panel" style="display:none;">
           <div class="fp-panel-header fp-explorer__header">
             <h3 class="fp-panel-title">Unmapped Assets</h3>
             <button id="btn-close-assets" class="fp-panel-close">&times;</button>
           </div>
-          <div class="fp-nav-sidebar-search" style="background:var(--fp-bg);">
-             <input type="text" id="assets-catalog-search" placeholder="Filter assets..." class="fp-input-field fp-full-w">
+          <div class="fp-search-bar">
+             <input type="text" id="assets-catalog-search" placeholder="Filter assets..." class="fp-input-search">
           </div>
-          <div id="assets-catalog-body" class="fp-list-body">
+          <div id="assets-catalog-body" class="fp-picker-body">
             <!-- Fetched from API -->
             <div class="fp-nav-empty">Loading...</div>
           </div>
@@ -176,6 +176,7 @@
         <div id="furniture-catalog-panel" class="fp-overlay-panel" style="display:none;">
           <div class="fp-panel-header fp-explorer__header">
             <h3 class="fp-panel-title">Furniture Catalog</h3>
+            <button id="btn-close-furniture" class="fp-panel-close">&times;</button>
           </div>
           <div id="furniture-catalog-body" class="fp-catalog-body">
             <!-- SVGs injected via JS -->
