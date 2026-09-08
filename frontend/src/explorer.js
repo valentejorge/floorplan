@@ -654,36 +654,24 @@ async function liveUpdateNode() {
 
 // Cancel
 document.getElementById('asset-edit-cancel')?.addEventListener('click', async () => {
-  if (!currentMicroEditNode) return;
-  currentMicroEditNode.setAttr('entityData', microEditBackupState);
-  
-  currentMicroEditNode.rotation(microEditBackupState.layout?.rotation || 0);
-  currentMicroEditNode.clearCache();
-  
-  const { renderAssetContent } = await import('./renderer.js');
-  const { skinManager } = await import('./skins.js');
-  renderAssetContent(currentMicroEditNode, microEditBackupState, skinManager);
+  if (currentMicroEditNode && microEditBackupState) {
+    currentMicroEditNode.setAttr('entityData', microEditBackupState);
+    
+    currentMicroEditNode.rotation(microEditBackupState.layout?.rotation || 0);
+    currentMicroEditNode.clearCache();
+    
+    const { renderAssetContent } = await import('./renderer.js');
+    const { skinManager } = await import('./skins.js');
+    renderAssetContent(currentMicroEditNode, microEditBackupState, skinManager);
 
-  let bbox = currentMicroEditNode.findOne('.edit-bbox');
-  if (bbox) bbox.destroy();
+    let bbox = currentMicroEditNode.findOne('.edit-bbox');
+    if (bbox) bbox.destroy();
+    
+    currentMicroEditNode.cache();
+    currentMicroEditNode.getLayer()?.batchDraw();
+  }
   
-  const rect = currentMicroEditNode.getClientRect({ skipTransform: true });
-  bbox = new Konva.Rect({
-    x: rect.x - 2,
-    y: rect.y - 2,
-    width: rect.width + 4,
-    height: rect.height + 4,
-    stroke: '#63b3ed',
-    strokeWidth: 1.5,
-    dash: [4, 4],
-    name: 'edit-bbox',
-    listening: false
-  });
-  currentMicroEditNode.add(bbox);
-  currentMicroEditNode.cache();
-  currentMicroEditNode.getLayer().batchDraw();
-  
-  closeAssetMicroEdit();
+  closeModal();
 });
 
 // Save
@@ -696,6 +684,15 @@ document.getElementById('asset-edit-save')?.addEventListener('click', async () =
 
 async function closeModal() {
   document.getElementById('asset-edit-modal')?.classList.remove('visible');
+  if (currentMicroEditNode) {
+    let bbox = currentMicroEditNode.findOne('.edit-bbox');
+    if (bbox) {
+      bbox.destroy();
+      currentMicroEditNode.clearCache();
+      currentMicroEditNode.cache();
+      currentMicroEditNode.getLayer()?.batchDraw();
+    }
+  }
   currentMicroEditNode = null;
   window.currentMicroEditNode = null;
   microEditBackupState = null;
