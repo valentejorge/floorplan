@@ -11,12 +11,12 @@ export function bindToolbar() {
   const getPanels = () => ({
     furniture: document.getElementById('furniture-catalog-panel'),
     assets: document.getElementById('assets-catalog-panel'),
-    floor: document.getElementById('floor-color-picker') || document.getElementById('floor-catalog-panel'),
-    wall: document.getElementById('wall-type-picker') || document.getElementById('wall-catalog-panel')
+    floor: document.getElementById('floor-catalog-panel') || document.getElementById('floor-color-picker'),
+    wall: document.getElementById('wall-catalog-panel') || document.getElementById('wall-type-picker')
   });
 
   // Bind close buttons for overlay panels
-  ['btn-close-floor', 'btn-close-wall', 'btn-close-assets'].forEach(id => {
+  ['btn-close-floor', 'btn-close-wall', 'btn-close-assets', 'btn-close-furniture'].forEach(id => {
     document.getElementById(id)?.addEventListener('click', () => {
       const pMap = getPanels();
       Object.values(pMap).forEach(p => { if (p) p.style.display = 'none'; });

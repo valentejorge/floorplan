@@ -472,7 +472,7 @@ function handleSelectUp(e) {
 // ════════════════════════════════════════════════════════════════════
 
 function handleFloorDown(e) {
-  if (e.target !== getStage() && e.target.getLayer() !== getOverlayLayer()) return;
+  if (e.target.getParent()?.className === 'Transformer') return;
 
   const pos = getRelativePointerPosition();
   const sx = snapToGrid(pos.x);
@@ -532,10 +532,8 @@ function handleFloorUp() {
 let wallStartPos = null;
 
 function handleWallDown(e) {
-  if (e.target !== getStage() && !e.target.getAttr('gridDot')) {
-    if (!drawState) return;
-  }
-  if (e.evt.button !== 0) return;
+  if (e.target.getParent()?.className === 'Transformer') return;
+  if (e.evt && e.evt.button !== 0) return;
 
   const pos = getRelativePointerPosition();
   const sx = snapToGrid(pos.x);
