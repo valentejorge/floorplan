@@ -227,67 +227,26 @@ export const APP_SHELL_HTML = `
           </div>
         </div>
 
-        <!-- Bottom Floating Editor Toolbar (Hidden in View Mode) -->
-        <div class="fp-toolbar" id="toolbar-panel" role="toolbar" aria-label="Floorplan editor tools">
-          <button type="button" class="fp-tool-btn active" data-tool="select" data-tooltip="Select / Marquee (V)" aria-label="Select" aria-pressed="true">
+        <!-- Minimalist Bottom Editor Control Pill (Cursor, Undo/Redo, Snap) -->
+        <div class="fp-toolbar" id="toolbar-panel" role="toolbar" aria-label="Canvas mode and document actions">
+          <button type="button" class="fp-tool-btn fp-tool-btn--labeled active" data-tool="select" data-tooltip="Select &amp; Marquee (V)" aria-label="Select" aria-pressed="true">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 2 L4 16 L8 12 L12 18 L14 17 L10 11 L15 10 Z"/>
             </svg>
+            <span>Select</span>
           </button>
 
-          <button type="button" class="fp-tool-btn" data-tool="hand" data-tooltip="Hand / Pan (H · hold Space)" aria-label="Hand Pan" aria-pressed="false">
+          <button type="button" class="fp-tool-btn fp-tool-btn--labeled" data-tool="hand" data-tooltip="Pan Canvas (H · hold Space)" aria-label="Pan" aria-pressed="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/>
               <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v6"/>
               <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/>
               <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
             </svg>
+            <span>Pan</span>
           </button>
 
           <div class="fp-toolbar__sep" role="separator"></div>
-
-          <button type="button" class="fp-tool-btn" data-tool="floor" data-tooltip="Draw Floor Zone (F)" aria-label="Floor Zone" aria-pressed="false">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-              <rect x="2" y="2" width="16" height="16" rx="1" stroke-dasharray="3 2"/>
-            </svg>
-          </button>
-
-          <button type="button" class="fp-tool-btn" data-tool="wall" data-tooltip="Draw Wall (W)" aria-label="Wall" aria-pressed="false">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
-              <path d="M3 17 L10 4 L17 17"/>
-            </svg>
-          </button>
-
-          <div class="fp-toolbar__sep" role="separator"></div>
-
-          <button type="button" class="fp-tool-btn" data-tool="furniture" data-tooltip="Furniture Catalog (M)" aria-label="Furniture Catalog" aria-pressed="false">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="8" width="14" height="8" rx="1"/>
-              <rect x="5" y="4" width="10" height="4" rx="1"/>
-              <line x1="5" y1="16" x2="5" y2="19"/>
-              <line x1="15" y1="16" x2="15" y2="19"/>
-            </svg>
-          </button>
-
-          <button type="button" class="fp-tool-btn" data-tool="assets" data-tooltip="IT Assets (A)" aria-label="IT Assets" aria-pressed="false">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="2" width="14" height="16" rx="2"/>
-              <rect x="5" y="4" width="10" height="4" rx="1"/>
-              <circle cx="13" cy="6" r="1.2" fill="currentColor"/>
-              <rect x="5" y="10" width="10" height="4" rx="1"/>
-              <circle cx="13" cy="12" r="1.2" fill="currentColor"/>
-            </svg>
-          </button>
-
-          <div class="fp-toolbar__sep" role="separator"></div>
-
-          <button type="button" id="btn-toggle-snap" class="fp-tool-btn fp-tool-btn--toggle active" data-tooltip="Grid Snap: ON (G · hold Alt to bypass)" aria-label="Toggle Grid Snap" aria-pressed="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M6 15v-2a6 6 0 1 1 12 0v2"/>
-              <path d="M6 15h4v4H6z"/>
-              <path d="M14 15h4v4h-4z"/>
-            </svg>
-          </button>
 
           <button type="button" id="btn-undo" class="fp-tool-btn" data-tooltip="Undo (Ctrl+Z)" aria-label="Undo" disabled>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -301,6 +260,17 @@ export const APP_SHELL_HTML = `
               <polyline points="15 14 20 9 15 4"/>
               <path d="M4 20v-7a4 4 0 0 1 4-4h12"/>
             </svg>
+          </button>
+
+          <div class="fp-toolbar__sep" role="separator"></div>
+
+          <button type="button" id="btn-toggle-snap" class="fp-tool-btn fp-tool-btn--labeled fp-tool-btn--toggle active" data-tooltip="Grid Snap: ON (G · hold Alt to bypass)" aria-label="Toggle Grid Snap" aria-pressed="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 15v-2a6 6 0 1 1 12 0v2"/>
+              <path d="M6 15h4v4H6z"/>
+              <path d="M14 15h4v4h-4z"/>
+            </svg>
+            <span>Snap</span>
           </button>
         </div>
 
@@ -329,91 +299,100 @@ export const APP_SHELL_HTML = `
           <div id="history-changelog-list" class="fp-history-panel__changelog"></div>
         </div>
 
-        <!-- ── IT Assets Catalog Panel ──────────────────────────────── -->
-        <div id="assets-catalog-panel" class="fp-overlay-panel" style="display:none;">
-          <div class="fp-panel-header fp-explorer__header">
-            <h3 class="fp-panel-title">Unmapped Assets</h3>
-            <button id="btn-close-assets" class="fp-panel-close">&times;</button>
+        <!-- ── Canva-Style Edit Mode Tabs ───────────────────────────── -->
+        <div id="edit-dock-tabs" class="fp-edit-tabs" role="tablist" aria-label="Editor studio tabs">
+          <button type="button" class="fp-edit-tab is-active" role="tab" data-tab="build" aria-selected="true" aria-controls="build-tab-panel">Build</button>
+          <button type="button" class="fp-edit-tab" role="tab" data-tab="furniture" aria-selected="false" aria-controls="furniture-catalog-panel">Furniture</button>
+          <button type="button" class="fp-edit-tab" role="tab" data-tab="assets" aria-selected="false" aria-controls="assets-catalog-panel">Assets</button>
+          <button type="button" class="fp-edit-tab" role="tab" data-tab="layers" aria-selected="false" aria-controls="layers-body">Layers</button>
+        </div>
+
+        <!-- ── Build Tab Panel (Walls + Floor Zones) ────────────────── -->
+        <div id="build-tab-panel" class="fp-dock-tab-panel" data-tab-panel="build" style="display:none;">
+          <div id="build-active-hint" class="fp-build-hint" style="display:none;">
+            <span id="build-active-hint-text"></span>
+            <button type="button" id="btn-stop-draw" class="fp-build-hint__stop">Done (Esc)</button>
           </div>
+
+          <div class="fp-build-section">
+            <div class="fp-build-section__header">
+              <span class="fp-build-section__title">Walls</span>
+              <span class="fp-build-section__kbd">W</span>
+            </div>
+            <div id="wall-type-picker" class="fp-build-list">
+              <button type="button" class="fp-wall-option active" data-type="exterior">
+                <div class="fp-wall-preview fp-wall-preview--exterior"></div>
+                <span class="fp-picker-label">Exterior Wall</span>
+              </button>
+              <button type="button" class="fp-wall-option" data-type="interior">
+                <div class="fp-wall-preview fp-wall-preview--interior"></div>
+                <span class="fp-picker-label">Interior Partition</span>
+              </button>
+              <button type="button" class="fp-wall-option" data-type="glass">
+                <div class="fp-wall-preview fp-wall-preview--glass"></div>
+                <span class="fp-picker-label">Glass Wall</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="fp-build-section">
+            <div class="fp-build-section__header">
+              <span class="fp-build-section__title">Floor Zones</span>
+              <span class="fp-build-section__kbd">F</span>
+            </div>
+            <div id="floor-color-picker" class="fp-floor-grid">
+              <button type="button" class="fp-floor-option active" data-color="#9ab8a0">
+                <div class="fp-floor-swatch" style="background:#9ab8a0;"></div>
+                <span class="fp-picker-label">Carpet Green</span>
+              </button>
+              <button type="button" class="fp-floor-option" data-color="#d4cfc4">
+                <div class="fp-floor-swatch" style="background:#d4cfc4;"></div>
+                <span class="fp-picker-label">Tile Beige</span>
+              </button>
+              <button type="button" class="fp-floor-option" data-color="#8fa8c8">
+                <div class="fp-floor-swatch" style="background:#8fa8c8;"></div>
+                <span class="fp-picker-label">Corporate Blue</span>
+              </button>
+              <button type="button" class="fp-floor-option" data-color="#c4b896">
+                <div class="fp-floor-swatch" style="background:#c4b896;"></div>
+                <span class="fp-picker-label">Wood Floor</span>
+              </button>
+              <button type="button" class="fp-floor-option" data-color="#bbb">
+                <div class="fp-floor-swatch" style="background:#bbb;"></div>
+                <span class="fp-picker-label">Concrete</span>
+              </button>
+              <button type="button" class="fp-floor-option" data-color="#e8e0d0">
+                <div class="fp-floor-swatch" style="background:#e8e0d0;"></div>
+                <span class="fp-picker-label">White Tile</span>
+              </button>
+              <button type="button" class="fp-floor-option" data-color="#7a9a8a">
+                <div class="fp-floor-swatch" style="background:#7a9a8a;"></div>
+                <span class="fp-picker-label">Dark Carpet</span>
+              </button>
+              <button type="button" class="fp-floor-option" data-color="#dbb8a0">
+                <div class="fp-floor-swatch" style="background:#dbb8a0;"></div>
+                <span class="fp-picker-label">Terracotta</span>
+              </button>
+            </div>
+          </div>
+
+          <p class="fp-build-tip">Click any wall or floor style to start drawing on the canvas. Double-click or press <strong>Enter</strong> to finish a wall.</p>
+        </div>
+
+        <!-- ── IT Assets Tab Panel ──────────────────────────────────── -->
+        <div id="assets-catalog-panel" class="fp-dock-tab-panel" data-tab-panel="assets" style="display:none;">
           <div class="fp-search-bar">
-            <input type="text" id="assets-catalog-search" placeholder="Filter assets..." class="fp-input-search">
+            <input type="text" id="assets-catalog-search" placeholder="Filter unmapped OCS assets..." class="fp-input-search">
           </div>
           <div id="assets-catalog-body" class="fp-picker-body">
             <div class="fp-nav-empty">Loading...</div>
           </div>
         </div>
 
-        <!-- ── Furniture Catalog Panel ──────────────────────────────── -->
-        <div id="furniture-catalog-panel" class="fp-overlay-panel" style="display:none;">
-          <div class="fp-panel-header fp-explorer__header">
-            <h3 class="fp-panel-title">Furniture Catalog</h3>
-            <button id="btn-close-furniture" class="fp-panel-close">&times;</button>
-          </div>
+        <!-- ── Furniture Tab Panel ──────────────────────────────────── -->
+        <div id="furniture-catalog-panel" class="fp-dock-tab-panel" data-tab-panel="furniture" style="display:none;">
+          <div class="fp-dock-subtip">Drag onto canvas or click to place</div>
           <div id="furniture-catalog-body" class="fp-catalog-body"></div>
-        </div>
-
-        <!-- ── Floor Color Panel ────────────────────────────────────── -->
-        <div id="floor-catalog-panel" class="fp-overlay-panel" style="display:none;">
-          <div class="fp-panel-header fp-explorer__header">
-            <h3 class="fp-panel-title">Floor Styles</h3>
-            <button id="btn-close-floor" class="fp-panel-close">&times;</button>
-          </div>
-          <div id="floor-color-picker" class="fp-picker-body">
-            <div class="fp-floor-option active" data-color="#9ab8a0">
-              <div class="fp-floor-swatch" style="background:#9ab8a0;"></div>
-              <span class="fp-picker-label">Carpet Green</span>
-            </div>
-            <div class="fp-floor-option" data-color="#d4cfc4">
-              <div class="fp-floor-swatch" style="background:#d4cfc4;"></div>
-              <span class="fp-picker-label">Tile Beige</span>
-            </div>
-            <div class="fp-floor-option" data-color="#8fa8c8">
-              <div class="fp-floor-swatch" style="background:#8fa8c8;"></div>
-              <span class="fp-picker-label">Corporate Blue</span>
-            </div>
-            <div class="fp-floor-option" data-color="#c4b896">
-              <div class="fp-floor-swatch" style="background:#c4b896;"></div>
-              <span class="fp-picker-label">Wood Floor</span>
-            </div>
-            <div class="fp-floor-option" data-color="#bbb">
-              <div class="fp-floor-swatch" style="background:#bbb;"></div>
-              <span class="fp-picker-label">Concrete</span>
-            </div>
-            <div class="fp-floor-option" data-color="#e8e0d0">
-              <div class="fp-floor-swatch" style="background:#e8e0d0;"></div>
-              <span class="fp-picker-label">White Tile</span>
-            </div>
-            <div class="fp-floor-option" data-color="#7a9a8a">
-              <div class="fp-floor-swatch" style="background:#7a9a8a;"></div>
-              <span class="fp-picker-label">Dark Carpet</span>
-            </div>
-            <div class="fp-floor-option" data-color="#dbb8a0">
-              <div class="fp-floor-swatch" style="background:#dbb8a0;"></div>
-              <span class="fp-picker-label">Terracotta</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- ── Wall Type Panel ──────────────────────────────────────── -->
-        <div id="wall-catalog-panel" class="fp-overlay-panel" style="display:none;">
-          <div class="fp-panel-header fp-explorer__header">
-            <h3 class="fp-panel-title">Wall Styles</h3>
-            <button id="btn-close-wall" class="fp-panel-close">&times;</button>
-          </div>
-          <div id="wall-type-picker" class="fp-picker-body">
-            <div class="fp-wall-option active" data-type="exterior">
-              <div class="fp-wall-preview fp-wall-preview--exterior"></div>
-              <span class="fp-picker-label">Exterior Wall</span>
-            </div>
-            <div class="fp-wall-option" data-type="interior">
-              <div class="fp-wall-preview fp-wall-preview--interior"></div>
-              <span class="fp-picker-label">Interior Partition</span>
-            </div>
-            <div class="fp-wall-option" data-type="glass">
-              <div class="fp-wall-preview fp-wall-preview--glass"></div>
-              <span class="fp-picker-label">Glass Wall</span>
-            </div>
-          </div>
         </div>
 
         <!-- Main Explorer Header -->

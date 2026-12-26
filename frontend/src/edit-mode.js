@@ -92,8 +92,8 @@ export function bindModeToggle() {
       const { serializeMapState } = await import('./history.js');
       preEditState = serializeMapState();
 
-      mapStore.setEditMode(true);
       layout.classList.add('is-editing');
+      mapStore.setEditMode(true);
       const panelTitle = document.getElementById('right-panel-title');
       if (panelTitle) panelTitle.textContent = 'Layers';
       btnEdit.style.display = 'none';

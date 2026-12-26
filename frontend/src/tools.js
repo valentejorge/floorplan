@@ -7,6 +7,7 @@ import {
   getStage,
   getLayerFurniture,
   getTransformer,
+  setCanvasPanLock,
   zoomIn,
   zoomOut,
   zoomReset,
@@ -83,9 +84,9 @@ export function setActiveTool(tool) {
   const stage = getStage();
   if (stage) {
     const isEditing = Boolean(document.getElementById('main-layout')?.classList.contains('is-editing'));
-    stage.container().style.cursor = isSpacePanning ? 'grab' : cursorForTool(tool);
-    // In View Mode, stage is always draggable; in Edit Mode, only Hand tool or Spacebar pans
-    stage.draggable(!isEditing || isSpacePanning || tool === TOOLS.HAND);
+    const panLocked = isEditing && (isSpacePanning || tool === TOOLS.HAND);
+    setCanvasPanLock(panLocked);
+    stage.container().style.cursor = panLocked ? 'grab' : cursorForTool(tool);
   }
 
   document.getElementById('floor-color-picker')?.classList.toggle('visible', tool === TOOLS.FLOOR);
@@ -234,13 +235,13 @@ export function bindToolsToStage() {
 
     if (!editing) return;
 
-    // Hold Spacebar from ANY tool (including Select!) to temporarily pan without losing selection
+    // Hold Spacebar from ANY tool (including Select!) to temporarily pan without touching objects
     if (e.code === 'Space') {
       e.preventDefault();
       if (!isSpacePanning) {
         isSpacePanning = true;
         cancelMarqueeSelection();
-        stage.draggable(true);
+        setCanvasPanLock(true);
         stage.container().style.cursor = 'grab';
       }
       return;
@@ -394,7 +395,8 @@ export function bindToolsToStage() {
     if (e.code === 'Space' && isSpacePanning) {
       isSpacePanning = false;
       const editing = isEditing();
-      stage.draggable(!editing || activeTool === TOOLS.HAND);
+      const panLocked = editing && activeTool === TOOLS.HAND;
+      setCanvasPanLock(panLocked);
       stage.container().style.cursor = editing ? cursorForTool(activeTool) : 'default';
     }
   });
@@ -404,7 +406,8 @@ export function bindToolsToStage() {
     if (isSpacePanning) {
       isSpacePanning = false;
       const editing = isEditing();
-      stage.draggable(!editing || activeTool === TOOLS.HAND);
+      const panLocked = editing && activeTool === TOOLS.HAND;
+      setCanvasPanLock(panLocked);
       stage.container().style.cursor = editing ? cursorForTool(activeTool) : 'default';
     }
   });

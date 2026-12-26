@@ -46,16 +46,20 @@ export async function populateFurnitureCatalog() {
       e.dataTransfer.setData('furniture-type', card.dataset.type);
       e.dataTransfer.effectAllowed = 'copy';
     });
+    card.addEventListener('click', async () => {
+      const { setActiveFurnitureType, setActiveTool } = await import('./tools.js');
+      panel.querySelectorAll('.fp-furniture-card').forEach((c) => c.classList.remove('active'));
+      card.classList.add('active');
+      setActiveFurnitureType(card.dataset.type);
+      setActiveTool('furniture');
+      notify(`Click on the canvas to place "${card.querySelector('.fp-furniture-card__label')?.textContent || card.dataset.type}" — or drag it directly.`, 'info');
+    });
   });
 
   const container = document.getElementById('floorplan-container');
   container.addEventListener('dragover', (e) => {
     const layout = document.getElementById('main-layout');
     if (!layout?.classList.contains('is-editing')) return;
-    
-    const activeTool = document.querySelector('.fp-tool-btn.active')?.dataset.tool;
-    if (activeTool !== 'furniture' && activeTool !== 'assets') return;
-    
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
   });
@@ -66,12 +70,12 @@ export async function populateFurnitureCatalog() {
     
     e.preventDefault();
 
-    const { stage, getRelativePointerPosition, applySnapOnDragEnd, getLayerFurniture, GRID_SIZE } = await import('./engine.js');
+    const { stage, getRelativePointerPosition, applySnapOnDragEnd, getLayerFurniture, snapToGrid } = await import('./engine.js');
     stage.setPointersPositions(e);
     let pos = getRelativePointerPosition();
     
-    pos.x = Math.round(pos.x / GRID_SIZE) * GRID_SIZE;
-    pos.y = Math.round(pos.y / GRID_SIZE) * GRID_SIZE;
+    pos.x = snapToGrid(pos.x);
+    pos.y = snapToGrid(pos.y);
     
     const furType = e.dataTransfer.getData('furniture-type');
     if (furType) {

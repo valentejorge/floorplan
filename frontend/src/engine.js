@@ -334,7 +334,7 @@ function getSafeArea() {
   
   const margin = 16;
   const topOffset = 80; // Generous clearance for breadcrumb (16px top + 38px height + 26px gap)
-  const explorerW = 240 + margin; // 256px
+  const explorerW = (isEditing ? 276 : 240) + margin;
   
   let safeX, safeY, safeW, safeH;
   
@@ -600,6 +600,22 @@ export function zoomOutToSafe() {
   }
 }
 
+export function setCanvasPanLock(isPanning) {
+  const isEditing = Boolean(document.getElementById('main-layout')?.classList.contains('is-editing'));
+  const lockObjects = Boolean(isPanning && isEditing);
+
+  if (zonesLayer) zonesLayer.listening(lockObjects ? false : isEditing);
+  if (wallsLayer) wallsLayer.listening(lockObjects ? false : isEditing);
+  if (furnitureLayer) furnitureLayer.listening(lockObjects ? false : true);
+
+  if (stage) {
+    stage.draggable(!isEditing || lockObjects);
+    if (lockObjects) {
+      stage.container().style.cursor = 'grab';
+    }
+  }
+}
+
 export function setEngineEditMode(isEditing) {
   // Fade grid in/out
   new Konva.Tween({
@@ -665,9 +681,9 @@ export function setEngineEditMode(isEditing) {
 
   // In Edit Mode, default Select tool draws marquee (no accidental pan);
   // Hand tool, Spacebar, or Middle-Mouse handles panning. In View Mode, free stage drag is enabled.
-  if (stage) {
-    stage.draggable(!isEditing || mapStore.getActiveTool() === 'hand');
-    stage.container().style.cursor = isEditing && mapStore.getActiveTool() === 'hand' ? 'grab' : 'default';
+  setCanvasPanLock(isEditing && mapStore.getActiveTool() === 'hand');
+  if (stage && (!isEditing || mapStore.getActiveTool() !== 'hand')) {
+    stage.container().style.cursor = 'default';
   }
   
   if (!isEditing) {

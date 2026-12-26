@@ -145,13 +145,15 @@ test.describe('Floorplan OCS Inventory E2E', () => {
       await page.locator('.fp-search-results__item', { hasText: roomName }).first().click();
       await expect(page.locator('#breadcrumb')).toContainText(roomName);
 
-      // Enter Edit Mode
+      // Enter Edit Mode -> Canva-style 4-tab dock opens on Build tab
       await page.locator('#btn-edit-mode').click();
       await expect(page.locator('#main-layout')).toHaveClass(/is-editing/);
+      await expect(page.locator('#edit-dock-tabs')).toBeVisible();
+      await expect(page.locator('#build-tab-panel')).toBeVisible();
       await expect(page.locator('#unsaved-indicator')).toBeHidden();
       await expect(page.locator('#btn-undo')).toBeDisabled();
 
-      // Figma single-key shortcuts switch tools cleanly (H = Hand, G = Snap toggle, F = Floor)
+      // Figma single-key shortcuts switch cursor & snap cleanly (H = Pan, G = Snap toggle, F = Floor)
       await page.keyboard.press('h');
       await expect(page.locator('.fp-tool-btn[data-tool="hand"]')).toHaveClass(/active/);
       await page.keyboard.press('g');
@@ -159,9 +161,9 @@ test.describe('Floorplan OCS Inventory E2E', () => {
       await page.keyboard.press('g');
       await expect(page.locator('#btn-toggle-snap')).toHaveClass(/active/);
 
-      // Draw a Floor Zone on the canvas using single-key F shortcut
-      await page.keyboard.press('f');
-      await expect(page.locator('.fp-tool-btn[data-tool="floor"]')).toHaveClass(/active/);
+      // Draw a Floor Zone on the canvas using Floor style in Build tab
+      await page.locator('#floor-color-picker .fp-floor-option').first().click();
+      await expect(page.locator('#build-active-hint')).toBeVisible();
       const canvasBox = await page.locator('#floorplan-container canvas').first().boundingBox();
       const startX = canvasBox.x + canvasBox.width * 0.35;
       const startY = canvasBox.y + canvasBox.height * 0.35;

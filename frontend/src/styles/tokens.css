@@ -45,6 +45,7 @@
   /* Layout - Compact/Adaptive for Notebooks */
   --fp-toolbar-w: 48px;
   --fp-explorer-w: 240px;
+  --fp-explorer-edit-w: 276px;
   --fp-topbar-h: 48px;
 }
 body {

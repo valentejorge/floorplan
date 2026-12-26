@@ -1,5 +1,6 @@
 /**
- * toolbar.js — Tool button switching, shortcut sync, Grid Snap toggle, Undo/Redo, and style pickers.
+ * toolbar.js — Canva-style Edit Mode 4-tab studio dock, minimalist cursor pill,
+ * Grid Snap toggle, Undo/Redo sync, and Build/Style actions.
  */
 import { setActiveTool, setFloorColor, setWallType, setActiveFurnitureType } from './tools.js';
 import { undo, redo, getHistoryCapabilities } from './history.js';
@@ -9,38 +10,86 @@ import { mapStore, EVENTS } from './state/map-store.js';
 import { closeModal } from './modal.js';
 import { notify } from './notify.js';
 
+let activeEditTab = 'build';
+
+/**
+ * Switches the active Canva-style right-dock tab while in Edit Mode.
+ *
+ * @param {'build'|'furniture'|'assets'|'layers'} tabName
+ */
+export function setActiveEditTab(tabName) {
+  const valid = ['build', 'furniture', 'assets', 'layers'];
+  const next = valid.includes(tabName) ? tabName : 'build';
+  activeEditTab = next;
+
+  const isEditing = Boolean(document.getElementById('main-layout')?.classList.contains('is-editing'));
+
+  document.querySelectorAll('#edit-dock-tabs .fp-edit-tab').forEach((btn) => {
+    const selected = btn.dataset.tab === next;
+    btn.classList.toggle('is-active', selected);
+    btn.setAttribute('aria-selected', selected ? 'true' : 'false');
+  });
+
+  const panels = {
+    build: document.getElementById('build-tab-panel'),
+    furniture: document.getElementById('furniture-catalog-panel'),
+    assets: document.getElementById('assets-catalog-panel'),
+    layers: document.getElementById('layers-body'),
+  };
+
+  Object.entries(panels).forEach(([key, el]) => {
+    if (!el) return;
+    if (!isEditing) {
+      el.style.display = 'none';
+      return;
+    }
+    el.style.display = key === next ? 'flex' : 'none';
+  });
+
+  if (isEditing && next === 'layers') {
+    refreshExplorer();
+  }
+}
+
 export function bindToolbar() {
-  const buttons = document.querySelectorAll('.fp-tool-btn[data-tool]');
+  const cursorButtons = document.querySelectorAll('.fp-tool-btn[data-tool]');
+  const tabButtons = document.querySelectorAll('#edit-dock-tabs .fp-edit-tab');
   const btnSnap = document.getElementById('btn-toggle-snap');
   const btnUndo = document.getElementById('btn-undo');
   const btnRedo = document.getElementById('btn-redo');
+  const btnStopDraw = document.getElementById('btn-stop-draw');
+  const buildHint = document.getElementById('build-active-hint');
+  const buildHintText = document.getElementById('build-active-hint-text');
 
-  const getPanels = () => ({
-    furniture: document.getElementById('furniture-catalog-panel'),
-    assets: document.getElementById('assets-catalog-panel'),
-    floor: document.getElementById('floor-catalog-panel') || document.getElementById('floor-color-picker'),
-    wall: document.getElementById('wall-catalog-panel') || document.getElementById('wall-type-picker'),
-  });
-
-  const syncToolbarVisuals = (tool) => {
-    buttons.forEach((b) => {
+  const syncCursorAndHint = (tool) => {
+    cursorButtons.forEach((b) => {
       const active = b.dataset.tool === tool;
       b.classList.toggle('active', active);
       b.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
 
-    const titleEl = document.getElementById('right-panel-title');
-    const isEditing = document.getElementById('main-layout')?.classList.contains('is-editing');
-    const panels = getPanels();
+    const isEditing = Boolean(document.getElementById('main-layout')?.classList.contains('is-editing'));
+    if (!isEditing) return;
 
-    ['furniture', 'floor', 'wall', 'assets'].forEach((k) => {
-      if (panels[k]) panels[k].style.display = 'none';
-    });
+    // Auto-switch right dock tab when tool is activated via shortcut (W/F/M/A)
+    if (tool === 'wall' || tool === 'floor') {
+      if (activeEditTab !== 'build') setActiveEditTab('build');
+    } else if (tool === 'furniture') {
+      if (activeEditTab !== 'furniture') setActiveEditTab('furniture');
+    } else if (tool === 'assets') {
+      if (activeEditTab !== 'assets') setActiveEditTab('assets');
+    }
 
-    if (panels[tool]) {
-      panels[tool].style.display = 'flex';
-    } else if (titleEl) {
-      titleEl.textContent = isEditing ? 'Layers' : 'Hosts';
+    if (buildHint && buildHintText) {
+      if (tool === 'wall') {
+        buildHintText.textContent = 'Drawing Wall · Click corners';
+        buildHint.style.display = 'flex';
+      } else if (tool === 'floor') {
+        buildHintText.textContent = 'Drawing Floor Zone · Click & drag';
+        buildHint.style.display = 'flex';
+      } else {
+        buildHint.style.display = 'none';
+      }
     }
   };
 
@@ -59,27 +108,49 @@ export function bindToolbar() {
     );
   };
 
-  // Keep toolbar UI in sync regardless of whether tool/history/snap changed via click or keyboard
-  on(EVENTS.TOOL_CHANGED, syncToolbarVisuals);
+  const handleModeChange = (isEditing) => {
+    if (isEditing) {
+      setActiveEditTab('build');
+      syncCursorAndHint(mapStore.getActiveTool());
+    } else {
+      ['build-tab-panel', 'furniture-catalog-panel', 'assets-catalog-panel', 'layers-body'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+      if (buildHint) buildHint.style.display = 'none';
+    }
+  };
+
+  on(EVENTS.TOOL_CHANGED, syncCursorAndHint);
   on(EVENTS.HISTORY_CHANGED, syncHistoryButtons);
   on(EVENTS.SNAP_CHANGED, syncSnapButton);
+  on(EVENTS.MODE_CHANGED, handleModeChange);
 
   syncHistoryButtons(getHistoryCapabilities());
   syncSnapButton({ enabled: mapStore.isGridSnapEnabled() });
 
-  // Close buttons on right-dock overlay panels return cleanly to Select tool
-  ['btn-close-floor', 'btn-close-wall', 'btn-close-assets', 'btn-close-furniture'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('click', () => {
-      setActiveTool('select');
+  // Canva-style studio tabs
+  tabButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.tab;
+      setActiveEditTab(tab);
+      if (tab === 'layers' || tab === 'assets') {
+        setActiveTool('select');
+      }
     });
   });
 
-  buttons.forEach((btn) => {
+  // Minimalist bottom pill cursor mode buttons (Select / Pan)
+  cursorButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       const tool = btn.dataset.tool;
-      syncToolbarVisuals(tool);
       setActiveTool(tool);
+      syncCursorAndHint(tool);
     });
+  });
+
+  btnStopDraw?.addEventListener('click', () => {
+    setActiveTool('select');
   });
 
   btnSnap?.addEventListener('click', () => {
@@ -97,19 +168,25 @@ export function bindToolbar() {
     refreshExplorer();
   });
 
+  // Clicking any Floor style in Build tab immediately activates Floor drawing
   document.querySelectorAll('.fp-floor-option').forEach((s) => {
     s.addEventListener('click', () => {
       document.querySelectorAll('.fp-floor-option').forEach((x) => x.classList.remove('active'));
       s.classList.add('active');
       setFloorColor(s.dataset.color);
+      setActiveTool('floor');
+      syncCursorAndHint('floor');
     });
   });
 
+  // Clicking any Wall style in Build tab immediately activates Wall drawing
   document.querySelectorAll('.fp-wall-option').forEach((opt) => {
     opt.addEventListener('click', () => {
       document.querySelectorAll('.fp-wall-option').forEach((x) => x.classList.remove('active'));
       opt.classList.add('active');
       setWallType(opt.dataset.type);
+      setActiveTool('wall');
+      syncCursorAndHint('wall');
     });
   });
 }
