@@ -280,6 +280,23 @@ export function renderAssetContent(group, asset, skinManager) {
         group.add(deviceGroup);
       }
     }
+  } else if (asset.type) {
+    // Simple furniture / architectural items (doors, windows, empty desks, plants) without a composite layout
+    const imgData = skinManager.getImage(asset.type);
+    if (imgData) {
+      const itemHeight = ASSET_HEIGHT_CM[asset.type] ?? DEFAULT_HEIGHT_CM;
+      group.add(
+        new Konva.Image({
+          image: imgData.image,
+          width: imgData.width,
+          height: imgData.height,
+          x: -imgData.width / 2,
+          y: -imgData.height / 2,
+          perfectDrawEnabled: false,
+          ...getShadowProps(itemHeight),
+        })
+      );
+    }
   }
 
   // Fallback
@@ -456,10 +473,13 @@ export function forceRenderLabels() {
 
   furnitureLayer.getChildren().forEach((group) => {
     const data = group.getAttr('entityData');
-    if (data) {
-      group.clearCache();
-      renderAssetContent(group, data, skinManager);
-    }
+    if (!data) return;
+    const hasHardware = Array.isArray(data.assigned_hardware) && data.assigned_hardware.length > 0;
+    const hasExistingLabel = Boolean(group.findOne?.('.asset-label-group'));
+    if (!hasHardware && !hasExistingLabel) return;
+
+    group.clearCache();
+    renderAssetContent(group, data, skinManager);
   });
   syncAdaptiveLabels();
   furnitureLayer.getLayer().batchDraw();
