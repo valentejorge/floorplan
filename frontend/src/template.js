@@ -79,13 +79,53 @@ export const APP_SHELL_HTML = `
             </svg>
           </button>
 
-          <button id="btn-export-png" type="button" class="fp-topbar__icon-btn" aria-label="Export PNG" title="Export PNG">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="7 10 12 15 17 10"/>
-              <line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-          </button>
+          <div class="fp-dropdown">
+            <button id="btn-export-png" type="button" class="fp-topbar__icon-btn" aria-expanded="false" aria-controls="export-dropdown" aria-label="Export PNG" title="Export PNG">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+            </button>
+
+            <div id="export-dropdown" class="fp-dropdown__panel fp-export-panel">
+              <div class="fp-text-label fp-mb-8">Export PNG</div>
+
+              <div class="fp-export-section">
+                <div class="fp-export-section__label">Background</div>
+                <div id="export-bg-group" class="fp-seg-group" role="group" aria-label="Export background">
+                  <button type="button" class="fp-seg-btn is-active" data-value="white" aria-pressed="true">White</button>
+                  <button type="button" class="fp-seg-btn" data-value="transparent" aria-pressed="false">Transparent</button>
+                </div>
+              </div>
+
+              <div class="fp-export-section">
+                <div class="fp-export-section__label">Quality</div>
+                <div id="export-scale-group" class="fp-seg-group" role="group" aria-label="Export quality">
+                  <button type="button" class="fp-seg-btn is-active" data-value="2" aria-pressed="true">Standard 2×</button>
+                  <button type="button" class="fp-seg-btn" data-value="3" aria-pressed="false">Print HD 3×</button>
+                </div>
+              </div>
+
+              <div class="fp-export-section">
+                <label class="fp-filter-label">
+                  <input type="checkbox" id="export-opt-header" checked> Title &amp; Date Header
+                </label>
+                <label class="fp-filter-label">
+                  <input type="checkbox" id="export-opt-legend" checked> Health Legend
+                </label>
+              </div>
+
+              <button id="btn-run-export" type="button" class="fp-topbar__primary-btn fp-export-submit">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span>Download PNG</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         <span class="fp-topbar__divider" role="separator" aria-orientation="vertical"></span>
@@ -137,7 +177,7 @@ export const APP_SHELL_HTML = `
         </div>
 
         <!-- Interactive Breadcrumb Overlay -->
-        <nav id="breadcrumb" class="fp-canvas-breadcrumb"><a href="#" id="breadcrumb-all-maps" title="Open Navigator">🗺️ All Maps</a></nav>
+        <nav id="breadcrumb" class="fp-canvas-breadcrumb"><a href="#" id="breadcrumb-all-maps" class="fp-breadcrumb__root" title="Open Navigator"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg><span>All Maps</span></a></nav>
 
         <!-- Top Horizontal Toolbar (Hidden initially in view mode) -->
         <div class="fp-toolbar" id="toolbar-panel">
@@ -510,7 +550,13 @@ export const APP_SHELL_HTML = `
     <!-- ── Confirm Modal ────────────────────────────────────────── -->
     <div id="confirm-modal" class="fp-modal">
       <div class="fp-modal__content fp-confirm-dialog">
-        <div class="fp-confirm-dialog__icon">⚠️</div>
+        <div class="fp-confirm-dialog__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+        </div>
         <div class="fp-confirm-dialog__title">Warning!</div>
         <div class="fp-confirm-dialog__message" id="confirm-modal-message">You are in edit mode. Do you want to discard your changes and continue?</div>
         <div class="fp-confirm-dialog__actions">

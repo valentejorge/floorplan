@@ -28,7 +28,14 @@ export function updateBreadcrumb(building, floor, room) {
   const bc = document.getElementById('breadcrumb');
   if (!bc) return;
   bc.innerHTML = `
-    <a href="#" data-nav="root" title="Open Navigator">🗺️ All Maps</a>
+    <a href="#" data-nav="root" class="fp-breadcrumb__root" title="Open Navigator">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+        <line x1="9" y1="3" x2="9" y2="18"></line>
+        <line x1="15" y1="6" x2="15" y2="21"></line>
+      </svg>
+      <span>All Maps</span>
+    </a>
     <span> › </span>
     <a href="#" data-nav="building" title="Open Navigator">${escapeHtml(building)}</a>
     <span> › </span>

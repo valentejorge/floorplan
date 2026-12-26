@@ -1,5 +1,5 @@
 /**
- * history-modal.js — Time Travel Revision History UI & Restore flow.
+ * history-modal.js — Time Travel Revision History UI, diff badges & safe inline Restore flow.
  */
 import { api } from './api.js';
 import { notify } from './notify.js';
@@ -7,28 +7,85 @@ import { closeModal } from './modal.js';
 import { checkEditMode } from './edit-mode.js';
 import { mapStore } from './state/map-store.js';
 import { escapeHtml } from './utils/dom.js';
+import { formatRelativeContact } from './utils/inventory-health.js';
 import { t } from './i18n.js';
-import { exportStageToPng } from './export.js';
+import { bindExportPopover } from './export.js';
+
+const DIFF_FIELDS = [
+  { key: 'zones', singular: 'zone', plural: 'zones' },
+  { key: 'walls', singular: 'wall', plural: 'walls' },
+  { key: 'furniture', singular: 'furniture', plural: 'furniture' },
+  { key: 'assets', singular: 'asset', plural: 'assets' },
+];
 
 /**
  * Extracts item counts from a revision snapshot payload.
  *
  * @param {{map_snapshot?: {architecture?: any, assets?: any[]}}} revision
- * @returns {{walls: number, zones: number, furniture: number, assets: number}}
+ * @returns {{zones: number, walls: number, furniture: number, assets: number}}
  */
 export function summarizeRevision(revision) {
   const snap = revision?.map_snapshot || {};
   const arch = snap.architecture || {};
   return {
-    walls: Array.isArray(arch.walls) ? arch.walls.length : 0,
     zones: Array.isArray(arch.floor_zones) ? arch.floor_zones.length : 0,
+    walls: Array.isArray(arch.walls) ? arch.walls.length : 0,
     furniture: Array.isArray(arch.furniture) ? arch.furniture.length : 0,
     assets: Array.isArray(snap.assets) ? snap.assets.length : 0,
   };
 }
 
 /**
- * Renders the list of audit revisions inside `#history-modal-body`.
+ * Computes structural count deltas between a revision and the immediately preceding snapshot.
+ *
+ * @param {object} currentRevision
+ * @param {object|null|undefined} previousRevision
+ * @returns {{isInitial: boolean, items: Array<{key: string, label: string, delta: number}>}}
+ */
+export function computeRevisionDiff(currentRevision, previousRevision) {
+  if (!previousRevision) {
+    return { isInitial: true, items: [] };
+  }
+
+  const curr = summarizeRevision(currentRevision);
+  const prev = summarizeRevision(previousRevision);
+  const items = [];
+
+  for (const field of DIFF_FIELDS) {
+    const delta = curr[field.key] - prev[field.key];
+    if (delta !== 0) {
+      const abs = Math.abs(delta);
+      const unit = abs === 1 ? field.singular : field.plural;
+      const sign = delta > 0 ? '+' : '-';
+      items.push({
+        key: field.key,
+        delta,
+        label: `${sign}${abs} ${unit}`,
+      });
+    }
+  }
+
+  return { isInitial: false, items };
+}
+
+function renderDiffBadges(diff) {
+  if (diff.isInitial) {
+    return `<span class="fp-delta-badge fp-delta-badge--neutral">${escapeHtml(t('history.initial'))}</span>`;
+  }
+  if (diff.items.length === 0) {
+    return `<span class="fp-delta-badge fp-delta-badge--neutral">${escapeHtml(t('history.layout_updated'))}</span>`;
+  }
+  return diff.items
+    .map((item) => {
+      const cls = item.delta > 0 ? 'fp-delta-badge--add' : 'fp-delta-badge--remove';
+      return `<span class="fp-delta-badge ${cls}">${escapeHtml(item.label)}</span>`;
+    })
+    .join('');
+}
+
+/**
+ * Renders the list of audit revisions inside `#history-modal-body` with
+ * diff badges and a two-step inline confirmation that never shifts controls under the pointer.
  */
 export function renderRevisionsList(container, revisions, { onRestore }) {
   if (!container) return;
@@ -41,46 +98,102 @@ export function renderRevisionsList(container, revisions, { onRestore }) {
   container.innerHTML = revisions
     .map((rev, idx) => {
       const counts = summarizeRevision(rev);
+      const prevRev = revisions[idx + 1] || null;
+      const diff = computeRevisionDiff(rev, prevRev);
       const isCurrent = idx === 0;
+      const relTime = formatRelativeContact(rev.created_at);
+      const timeLabel = relTime === 'Never' ? rev.created_at || '' : relTime;
+
       return `
-        <div class="fp-revision-row" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--fp-border);border-radius:6px;margin-bottom:8px;background:${isCurrent ? 'rgba(150,27,126,0.04)' : '#fff'};">
-          <div style="min-width:0;">
-            <div style="font-size:12px;font-weight:600;color:var(--fp-text);">
-              Revision #${escapeHtml(rev.id)} ${isCurrent ? '<span style="font-size:10px;color:var(--fp-primary);margin-left:4px;">(Latest)</span>' : ''}
+        <div class="fp-revision-row ${isCurrent ? 'fp-revision-row--current' : ''}" data-rev-id="${escapeHtml(rev.id)}">
+          <div class="fp-revision-info">
+            <div class="fp-revision-title">
+              <span>Revision #${escapeHtml(rev.id)}</span>
+              ${isCurrent ? '<span class="fp-revision-latest">Latest</span>' : ''}
             </div>
-            <div style="font-size:11px;color:var(--fp-text-muted);margin-top:2px;">
-              By <strong>${escapeHtml(rev.user_id)}</strong> · ${escapeHtml(rev.created_at)}
+            <div class="fp-revision-meta">
+              By <strong>${escapeHtml(rev.user_id)}</strong>
+              <span aria-hidden="true">·</span>
+              <time title="${escapeHtml(rev.created_at || '')}">${escapeHtml(timeLabel)}</time>
             </div>
-            <div style="font-size:10px;color:var(--fp-text-muted);margin-top:4px;">
+            <div class="fp-revision-badges">
+              ${renderDiffBadges(diff)}
+            </div>
+            <div class="fp-revision-counts">
               ${counts.zones} zone(s) · ${counts.walls} wall(s) · ${counts.furniture} furniture · ${counts.assets} asset(s)
             </div>
           </div>
-          <button class="fp-btn fp-btn--outline fp-btn-restore-rev" data-rev-id="${escapeHtml(rev.id)}" style="padding:5px 10px;font-size:11px;flex-shrink:0;">
-            ${escapeHtml(t('action.restore'))}
-          </button>
+          <div class="fp-revision-actions" data-state="idle">
+            <button type="button" class="fp-btn fp-btn--outline fp-btn-restore-rev" data-rev-id="${escapeHtml(rev.id)}">
+              ${escapeHtml(t('action.restore'))}
+            </button>
+          </div>
         </div>
       `;
     })
     .join('');
 
-  container.querySelectorAll('.fp-btn-restore-rev').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const revId = parseInt(btn.dataset.revId, 10);
-      if (revId > 0 && onRestore) onRestore(revId, btn);
+  const resetRowActions = (actionsEl, revId) => {
+    actionsEl.dataset.state = 'idle';
+    actionsEl.innerHTML = `
+      <button type="button" class="fp-btn fp-btn--outline fp-btn-restore-rev" data-rev-id="${escapeHtml(revId)}">
+        ${escapeHtml(t('action.restore'))}
+      </button>
+    `;
+    bindIdleButton(actionsEl, revId);
+  };
+
+  const bindIdleButton = (actionsEl, revId) => {
+    const restoreBtn = actionsEl.querySelector('.fp-btn-restore-rev');
+    if (!restoreBtn) return;
+
+    restoreBtn.addEventListener('click', () => {
+      // Collapse any other open confirmation rows first
+      container.querySelectorAll('.fp-revision-actions[data-state="confirming"]').forEach((other) => {
+        if (other !== actionsEl) {
+          const otherId = parseInt(other.closest('.fp-revision-row')?.dataset.revId, 10);
+          resetRowActions(other, otherId);
+        }
+      });
+
+      actionsEl.dataset.state = 'confirming';
+      // Put Cancel on the right-most slot (where Restore was) so a double-click cannot confirm accidentally
+      actionsEl.innerHTML = `
+        <button type="button" class="fp-btn fp-btn--primary fp-btn-confirm-restore" data-rev-id="${escapeHtml(revId)}">
+          ${escapeHtml(t('action.confirm_restore'))}
+        </button>
+        <button type="button" class="fp-btn fp-btn--outline fp-btn-cancel-restore">
+          ${escapeHtml(t('action.cancel'))}
+        </button>
+      `;
+
+      const cancelBtn = actionsEl.querySelector('.fp-btn-cancel-restore');
+      const confirmBtn = actionsEl.querySelector('.fp-btn-confirm-restore');
+
+      cancelBtn?.focus();
+      cancelBtn?.addEventListener('click', () => resetRowActions(actionsEl, revId));
+      confirmBtn?.addEventListener('click', () => {
+        if (revId > 0 && onRestore) onRestore(revId, confirmBtn);
+      });
     });
+  };
+
+  container.querySelectorAll('.fp-revision-row').forEach((row) => {
+    const revId = parseInt(row.dataset.revId, 10);
+    const actionsEl = row.querySelector('.fp-revision-actions');
+    if (actionsEl && revId > 0) {
+      bindIdleButton(actionsEl, revId);
+    }
   });
 }
 
 export function bindHistoryModal() {
   const btnHistory = document.getElementById('btn-history');
-  const btnExport = document.getElementById('btn-export-png');
   const modal = document.getElementById('history-modal');
   const btnClose = document.getElementById('history-modal-close');
   const body = document.getElementById('history-modal-body');
 
-  btnExport?.addEventListener('click', () => {
-    exportStageToPng();
-  });
+  bindExportPopover();
 
   if (!btnHistory || !modal || !body) return;
 
@@ -122,12 +235,12 @@ export function bindHistoryModal() {
           } catch (err) {
             notify('Error restoring revision: ' + err.message, 'error');
             btn.disabled = false;
-            btn.textContent = t('action.restore');
+            btn.textContent = t('action.confirm_restore');
           }
         },
       });
     } catch (err) {
-      body.innerHTML = `<div class="fp-nav-empty" style="color:#e53e3e;">${escapeHtml(err.message)}</div>`;
+      body.innerHTML = `<div class="fp-nav-empty fp-text-danger">${escapeHtml(err.message)}</div>`;
     }
   }
 

@@ -339,6 +339,12 @@
   cursor: pointer;
 }
 
+.fp-canvas-breadcrumb .fp-breadcrumb__root {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .fp-canvas-breadcrumb a:hover {
   text-decoration: underline;
 }

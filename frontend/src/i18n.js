@@ -10,9 +10,12 @@ const DEFAULT_EN = Object.freeze({
   'action.history': 'History',
   'action.export_png': 'Export PNG',
   'action.restore': 'Restore',
+  'action.confirm_restore': 'Confirm Restore',
   'history.title': 'Revision History (Time Travel)',
   'history.empty': 'No saved revisions for this room yet.',
   'history.restored': 'Room restored to revision #{id}.',
+  'history.initial': 'Initial snapshot',
+  'history.layout_updated': 'Layout updated',
   'export.success': 'Floorplan exported as PNG.',
   'export.empty': 'Nothing to export on the canvas.',
 });

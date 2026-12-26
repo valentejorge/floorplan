@@ -16,6 +16,12 @@ const REQUIRED_IDS = [
   'unsaved-indicator',
   'btn-history',
   'btn-export-png',
+  'export-dropdown',
+  'export-bg-group',
+  'export-scale-group',
+  'export-opt-header',
+  'export-opt-legend',
+  'btn-run-export',
   'btn-cancel-edit',
   'btn-save-edit',
   'history-modal',
@@ -121,5 +127,18 @@ describe('mountAppShell', () => {
     mountAppShell(root);
     expect(root.querySelectorAll('.fp-topbar')).toHaveLength(1);
     expect(root.querySelector('.fp-topbar')).toBe(firstTopbar);
+  });
+
+  it('uses clean inline SVGs instead of raw emojis in breadcrumb and confirm dialog', () => {
+    const root = document.getElementById('floorplan-root');
+    mountAppShell(root);
+
+    const breadcrumb = document.getElementById('breadcrumb');
+    const confirmIcon = root.querySelector('.fp-confirm-dialog__icon');
+
+    expect(breadcrumb.textContent).not.toContain('🗺️');
+    expect(breadcrumb.querySelector('svg')).not.toBeNull();
+    expect(confirmIcon.textContent).not.toContain('⚠️');
+    expect(confirmIcon.querySelector('svg')).not.toBeNull();
   });
 });

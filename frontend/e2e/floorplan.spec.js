@@ -66,6 +66,14 @@ test.describe('Floorplan OCS Inventory E2E', () => {
     await page.locator('#btn-clear-filters').click();
     await expect(page.locator('#filter-hostname')).not.toBeChecked();
 
+    // Export PNG popover opens, lets user toggle options, and closes on Escape
+    await page.locator('#btn-export-png').click();
+    await expect(page.locator('#export-dropdown')).toBeVisible();
+    await page.locator('#export-scale-group [data-value="3"]').click();
+    await expect(page.locator('#export-scale-group [data-value="3"]')).toHaveClass(/is-active/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#export-dropdown')).toBeHidden();
+
     expect(pageErrors).toEqual([]);
   });
 
@@ -200,6 +208,8 @@ test.describe('Floorplan OCS Inventory E2E', () => {
         (res) => res.url().includes('restore_revision.php') && res.request().method() === 'POST'
       );
       await page.locator('#history-modal-body .fp-btn-restore-rev').first().click();
+      await expect(page.locator('#history-modal-body .fp-btn-confirm-restore').first()).toBeVisible();
+      await page.locator('#history-modal-body .fp-btn-confirm-restore').first().click();
       const restoreResp = await restorePromise;
       expect(restoreResp.status()).toBe(200);
       await expect(page.locator('#history-modal')).not.toHaveClass(/visible/);

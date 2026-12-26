@@ -33,6 +33,15 @@ export function bindViewFilters() {
     if (!dropdown) return;
     dropdown.style.display = open ? 'block' : 'none';
     btn?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      const exportPanel = document.getElementById('export-dropdown');
+      const exportBtn = document.getElementById('btn-export-png');
+      if (exportPanel) {
+        exportPanel.classList.remove('is-open');
+        exportPanel.style.display = 'none';
+      }
+      exportBtn?.setAttribute('aria-expanded', 'false');
+    }
   };
 
   FILTER_IDS.forEach((id) => {
