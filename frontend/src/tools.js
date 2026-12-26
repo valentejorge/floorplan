@@ -1,15 +1,27 @@
 /**
- * tools.js — Tool State Machine & Stage Event Orchestrator
+ * tools.js — Tool State Machine, Figma-Grade Pan/Marquee Separation & Keyboard Orchestrator
  */
 import { emit } from './event-bus.js';
 import { mapStore, EVENTS } from './state/map-store.js';
-import { getStage, getLayerFurniture, getTransformer, GRID_SIZE } from './engine.js';
+import {
+  getStage,
+  getLayerFurniture,
+  getTransformer,
+  zoomIn,
+  zoomOut,
+  zoomReset,
+  zoomFit,
+  GRID_SIZE,
+} from './engine.js';
 import { buildFurnitureNode } from './furniture.js';
 import { commitHistory, undo, redo } from './history.js';
 import { refreshExplorer, selectNodeById, clearSelection } from './explorer.js';
+import { notify } from './notify.js';
 import { computeNudgeDelta, buildDuplicatePayload } from './tools/geometry.js';
+import { resolveEditorShortcut, shouldStartMarquee } from './tools/shortcuts.js';
 import {
   alignSelectedNodes,
+  cancelMarqueeSelection,
   handleSelectDown,
   handleSelectMove,
   handleSelectUp,
@@ -40,6 +52,7 @@ export {
 
 export const TOOLS = {
   SELECT: 'select',
+  HAND: 'hand',
   FLOOR: 'floor',
   WALL: 'wall',
   FURNITURE: 'furniture',
@@ -47,12 +60,15 @@ export const TOOLS = {
 };
 
 let activeTool = TOOLS.SELECT;
+let isSpacePanning = false;
+let isMiddlePanning = false;
 
 export function getActiveTool() {
   return activeTool;
 }
 
 function cursorForTool(tool) {
+  if (tool === TOOLS.HAND) return 'grab';
   if (tool === TOOLS.FLOOR || tool === TOOLS.WALL) return 'crosshair';
   if (tool === TOOLS.FURNITURE) return 'copy';
   return 'default';
@@ -60,17 +76,56 @@ function cursorForTool(tool) {
 
 export function setActiveTool(tool) {
   cancelActiveDraw(activeTool);
+  cancelMarqueeSelection();
   activeTool = tool;
   mapStore.setActiveTool(tool);
 
   const stage = getStage();
   if (stage) {
-    stage.container().style.cursor = cursorForTool(tool);
-    stage.draggable(tool === TOOLS.SELECT || tool === TOOLS.ASSETS);
+    const isEditing = Boolean(document.getElementById('main-layout')?.classList.contains('is-editing'));
+    stage.container().style.cursor = isSpacePanning ? 'grab' : cursorForTool(tool);
+    // In View Mode, stage is always draggable; in Edit Mode, only Hand tool or Spacebar pans
+    stage.draggable(!isEditing || isSpacePanning || tool === TOOLS.HAND);
   }
 
   document.getElementById('floor-color-picker')?.classList.toggle('visible', tool === TOOLS.FLOOR);
   document.getElementById('wall-type-picker')?.classList.toggle('visible', tool === TOOLS.WALL);
+}
+
+function bindMiddleMousePan(stage) {
+  const container = stage.container();
+  if (!container) return;
+
+  let startClientX = 0;
+  let startClientY = 0;
+  let startStageX = 0;
+  let startStageY = 0;
+
+  container.addEventListener('mousedown', (e) => {
+    if (e.button !== 1) return;
+    e.preventDefault();
+    isMiddlePanning = true;
+    startClientX = e.clientX;
+    startClientY = e.clientY;
+    startStageX = stage.x();
+    startStageY = stage.y();
+    container.style.cursor = 'grabbing';
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isMiddlePanning) return;
+    stage.position({
+      x: startStageX + (e.clientX - startClientX),
+      y: startStageY + (e.clientY - startClientY),
+    });
+    stage.batchDraw();
+  });
+
+  window.addEventListener('mouseup', (e) => {
+    if (!isMiddlePanning || e.button !== 1) return;
+    isMiddlePanning = false;
+    container.style.cursor = isSpacePanning ? 'grab' : cursorForTool(activeTool);
+  });
 }
 
 export function bindToolsToStage() {
@@ -79,7 +134,23 @@ export function bindToolsToStage() {
 
   const isEditing = () => Boolean(document.getElementById('main-layout')?.classList.contains('is-editing'));
 
+  bindMiddleMousePan(stage);
+
+  // Grabbing cursor feedback during Hand / Spacebar drag
+  stage.on('dragstart', () => {
+    if (isEditing() && (activeTool === TOOLS.HAND || isSpacePanning)) {
+      stage.container().style.cursor = 'grabbing';
+    }
+  });
+  stage.on('dragend', () => {
+    if (isEditing() && (activeTool === TOOLS.HAND || isSpacePanning)) {
+      stage.container().style.cursor = 'grab';
+    }
+  });
+
   stage.on('mousedown touchstart', (e) => {
+    if (isMiddlePanning || (e.evt && e.evt.button === 1)) return;
+
     if (!isEditing()) {
       if (e.target === stage || e.target.getAttr('gridDot')) {
         clearSelection();
@@ -102,11 +173,11 @@ export function bindToolsToStage() {
   });
 
   stage.on('mousemove touchmove', () => {
-    if (isEditing()) handleStageMouseMove();
+    if (isEditing() && !isMiddlePanning) handleStageMouseMove();
   });
 
   stage.on('mouseup touchend', () => {
-    if (isEditing()) handleStageMouseUp();
+    if (isEditing() && !isMiddlePanning) handleStageMouseUp();
   });
 
   stage.on('dblclick dbltap', (e) => {
@@ -116,12 +187,62 @@ export function bindToolsToStage() {
   let clipboard = [];
 
   document.addEventListener('keydown', (e) => {
-    if (!isEditing()) return;
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
 
-    if (e.code === 'Space' && activeTool !== TOOLS.SELECT) {
-      stage.draggable(true);
-      stage.container().style.cursor = 'grab';
+    const editing = isEditing();
+
+    // Alt key temporarily bypasses Grid Snap while held
+    if (e.key === 'Alt' && editing) {
+      mapStore.setAltBypassSnap(true);
+    }
+
+    // Figma camera & single-key tool/snap shortcuts
+    const shortcut = resolveEditorShortcut(e, editing);
+    if (shortcut) {
+      if (shortcut.type === 'zoom-fit') {
+        e.preventDefault();
+        zoomFit(true);
+        return;
+      }
+      if (shortcut.type === 'zoom-reset') {
+        e.preventDefault();
+        zoomReset();
+        return;
+      }
+      if (shortcut.type === 'zoom-in') {
+        e.preventDefault();
+        zoomIn();
+        return;
+      }
+      if (shortcut.type === 'zoom-out') {
+        e.preventDefault();
+        zoomOut();
+        return;
+      }
+      if (shortcut.type === 'tool' && shortcut.tool) {
+        e.preventDefault();
+        setActiveTool(shortcut.tool);
+        return;
+      }
+      if (shortcut.type === 'toggle-snap') {
+        e.preventDefault();
+        const enabled = mapStore.toggleGridSnap();
+        notify(`Grid snap ${enabled ? 'enabled' : 'disabled'}.`, 'info');
+        return;
+      }
+    }
+
+    if (!editing) return;
+
+    // Hold Spacebar from ANY tool (including Select!) to temporarily pan without losing selection
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (!isSpacePanning) {
+        isSpacePanning = true;
+        cancelMarqueeSelection();
+        stage.draggable(true);
+        stage.container().style.cursor = 'grab';
+      }
       return;
     }
 
@@ -132,6 +253,7 @@ export function bindToolsToStage() {
 
     if (e.key === 'Escape') {
       cancelActiveDraw(activeTool);
+      cancelMarqueeSelection();
       clearSelection();
       setActiveTool(TOOLS.SELECT);
       return;
@@ -266,19 +388,43 @@ export function bindToolsToStage() {
   });
 
   document.addEventListener('keyup', (e) => {
-    if (e.code === 'Space' && activeTool !== TOOLS.SELECT) {
-      stage.draggable(false);
-      stage.container().style.cursor = cursorForTool(activeTool);
+    if (e.key === 'Alt') {
+      mapStore.setAltBypassSnap(false);
+    }
+    if (e.code === 'Space' && isSpacePanning) {
+      isSpacePanning = false;
+      const editing = isEditing();
+      stage.draggable(!editing || activeTool === TOOLS.HAND);
+      stage.container().style.cursor = editing ? cursorForTool(activeTool) : 'default';
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    mapStore.setAltBypassSnap(false);
+    if (isSpacePanning) {
+      isSpacePanning = false;
+      const editing = isEditing();
+      stage.draggable(!editing || activeTool === TOOLS.HAND);
+      stage.container().style.cursor = editing ? cursorForTool(activeTool) : 'default';
     }
   });
 }
 
 export function handleStageMouseDown(e) {
+  if (isSpacePanning || activeTool === TOOLS.HAND) return;
   if (e.target.getParent()?.className === 'Transformer') return;
   switch (activeTool) {
     case TOOLS.SELECT:
     case TOOLS.ASSETS:
-      handleSelectDown(e);
+      if (
+        shouldStartMarquee({
+          activeTool,
+          button: e.evt?.button ?? 0,
+          isSpacePanning,
+        })
+      ) {
+        handleSelectDown(e);
+      }
       break;
     case TOOLS.FLOOR:
       handleFloorDown(e);
@@ -293,6 +439,7 @@ export function handleStageMouseDown(e) {
 }
 
 export function handleStageMouseMove() {
+  if (isSpacePanning || activeTool === TOOLS.HAND) return;
   switch (activeTool) {
     case TOOLS.SELECT:
     case TOOLS.ASSETS:
@@ -308,6 +455,7 @@ export function handleStageMouseMove() {
 }
 
 export function handleStageMouseUp() {
+  if (isSpacePanning || activeTool === TOOLS.HAND) return;
   switch (activeTool) {
     case TOOLS.SELECT:
     case TOOLS.ASSETS:
@@ -320,6 +468,7 @@ export function handleStageMouseUp() {
 }
 
 export function handleStageDblClick(e) {
+  if (isSpacePanning || activeTool === TOOLS.HAND) return;
   if (activeTool === TOOLS.WALL) {
     handleWallDblClick();
     return;

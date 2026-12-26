@@ -149,9 +149,19 @@ test.describe('Floorplan OCS Inventory E2E', () => {
       await page.locator('#btn-edit-mode').click();
       await expect(page.locator('#main-layout')).toHaveClass(/is-editing/);
       await expect(page.locator('#unsaved-indicator')).toBeHidden();
+      await expect(page.locator('#btn-undo')).toBeDisabled();
 
-      // Draw a Floor Zone on the canvas
-      await page.locator('.fp-tool-btn[data-tool="floor"]').click();
+      // Figma single-key shortcuts switch tools cleanly (H = Hand, G = Snap toggle, F = Floor)
+      await page.keyboard.press('h');
+      await expect(page.locator('.fp-tool-btn[data-tool="hand"]')).toHaveClass(/active/);
+      await page.keyboard.press('g');
+      await expect(page.locator('#btn-toggle-snap')).not.toHaveClass(/active/);
+      await page.keyboard.press('g');
+      await expect(page.locator('#btn-toggle-snap')).toHaveClass(/active/);
+
+      // Draw a Floor Zone on the canvas using single-key F shortcut
+      await page.keyboard.press('f');
+      await expect(page.locator('.fp-tool-btn[data-tool="floor"]')).toHaveClass(/active/);
       const canvasBox = await page.locator('#floorplan-container canvas').first().boundingBox();
       const startX = canvasBox.x + canvasBox.width * 0.35;
       const startY = canvasBox.y + canvasBox.height * 0.35;
@@ -160,8 +170,9 @@ test.describe('Floorplan OCS Inventory E2E', () => {
       await page.mouse.move(startX + 160, startY + 120, { steps: 6 });
       await page.mouse.up();
 
-      // Unsaved indicator must appear immediately after mutation
+      // Unsaved indicator & Undo button must become active immediately after mutation
       await expect(page.locator('#unsaved-indicator')).toBeVisible();
+      await expect(page.locator('#btn-undo')).toBeEnabled();
 
       // Save via Ctrl+S and wait for save_room.php response
       const savePromise = page.waitForResponse(

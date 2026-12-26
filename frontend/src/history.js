@@ -6,7 +6,8 @@
  * room context or hardware assignments.
  */
 import { getLayerFloor, getLayerArchitecture, getLayerFurniture } from './engine.js';
-import { mapStore } from './state/map-store.js';
+import { emit } from './event-bus.js';
+import { mapStore, EVENTS } from './state/map-store.js';
 
 function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -85,15 +86,31 @@ export class HistoryStack {
 const history = new HistoryStack(50);
 let isRestoring = false;
 
+function emitHistoryState() {
+  emit(EVENTS.HISTORY_CHANGED, {
+    canUndo: history.canUndo(),
+    canRedo: history.canRedo(),
+  });
+}
+
+export function getHistoryCapabilities() {
+  return {
+    canUndo: history.canUndo(),
+    canRedo: history.canRedo(),
+  };
+}
+
 export function initHistory() {
   history.reset(serializeMapState());
   mapStore.setDirty(false);
+  emitHistoryState();
 }
 
 export function commitHistory() {
   if (isRestoring) return;
   history.push(serializeMapState());
   mapStore.setDirty(history.isDirty());
+  emitHistoryState();
 }
 
 export function undo() {
@@ -101,6 +118,7 @@ export function undo() {
   if (prev) {
     restoreState(prev);
     mapStore.setDirty(history.isDirty());
+    emitHistoryState();
   }
 }
 
@@ -109,17 +127,20 @@ export function redo() {
   if (next) {
     restoreState(next);
     mapStore.setDirty(history.isDirty());
+    emitHistoryState();
   }
 }
 
 export function resetHistory(state) {
   history.reset(state);
   mapStore.setDirty(false);
+  emitHistoryState();
 }
 
 export function markHistorySaved() {
   history.markSaved();
   mapStore.setDirty(false);
+  emitHistoryState();
 }
 
 export function serializeMapState() {

@@ -627,7 +627,24 @@
 .fp-tool-btn.active {
   background: var(--fp-primary);
   color: #ffffff;
-  box-shadow: 0 4px 12px rgba(99,179,237,0.4);
+  box-shadow: 0 3px 10px rgba(150, 27, 126, 0.28);
+}
+
+.fp-tool-btn--toggle.active {
+  background: rgba(150, 27, 126, 0.12);
+  color: var(--fp-primary);
+  box-shadow: none;
+}
+
+.fp-tool-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.fp-tool-btn:focus-visible {
+  outline: 2px solid var(--fp-primary);
+  outline-offset: 2px;
 }
 
 .fp-tool-btn::after {

@@ -1,5 +1,6 @@
 import Konva from 'konva';
 import { computeAdaptiveLabelScale } from './utils/positioning.js';
+import { mapStore } from './state/map-store.js';
 
 export let stage;
 export let backgroundLayer;
@@ -113,11 +114,13 @@ export function getRelativePointerPosition() {
 }
 
 export function snapToGrid(val) {
+  if (!mapStore.isEffectiveSnapEnabled()) return Math.round(val);
   return Math.round(val / GRID_SIZE) * GRID_SIZE;
 }
 
 export function applySnapOnDragEnd(node) {
   node.dragBoundFunc(function(pos) {
+    if (!mapStore.isEffectiveSnapEnabled()) return pos;
     const scale = stage.scaleX();
     const logicalX = (pos.x - stage.x()) / scale;
     const logicalY = (pos.y - stage.y()) / scale;
@@ -634,6 +637,7 @@ export function setEngineEditMode(isEditing) {
       
       if (isEditing) {
         node.dragBoundFunc(function(pos) {
+          if (!mapStore.isEffectiveSnapEnabled()) return pos;
           const scale = stage.scaleX();
           const logicalX = (pos.x - stage.x()) / scale;
           const logicalY = (pos.y - stage.y()) / scale;
@@ -658,6 +662,13 @@ export function setEngineEditMode(isEditing) {
       }
     });
   });
+
+  // In Edit Mode, default Select tool draws marquee (no accidental pan);
+  // Hand tool, Spacebar, or Middle-Mouse handles panning. In View Mode, free stage drag is enabled.
+  if (stage) {
+    stage.draggable(!isEditing || mapStore.getActiveTool() === 'hand');
+    stage.container().style.cursor = isEditing && mapStore.getActiveTool() === 'hand' ? 'grab' : 'default';
+  }
   
   if (!isEditing) {
     globalTransformer.nodes([]);

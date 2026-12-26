@@ -77,4 +77,25 @@ describe('state/map-store', () => {
     mapStore.setMicroEditNode(null);
     expect(mapStore.getMicroEditNode()).toBeNull();
   });
+
+  it('manages grid snap toggle and Alt-key temporary bypass with snap:changed events', () => {
+    const snapListener = vi.fn();
+    on(EVENTS.SNAP_CHANGED, snapListener);
+
+    expect(mapStore.isGridSnapEnabled()).toBe(true);
+    expect(mapStore.isEffectiveSnapEnabled()).toBe(true);
+
+    mapStore.setAltBypassSnap(true);
+    expect(mapStore.isGridSnapEnabled()).toBe(true);
+    expect(mapStore.isEffectiveSnapEnabled()).toBe(false);
+
+    mapStore.setAltBypassSnap(false);
+    expect(mapStore.isEffectiveSnapEnabled()).toBe(true);
+
+    expect(mapStore.toggleGridSnap()).toBe(false);
+    expect(mapStore.isEffectiveSnapEnabled()).toBe(false);
+    expect(snapListener).toHaveBeenCalledTimes(3);
+
+    off(EVENTS.SNAP_CHANGED, snapListener);
+  });
 });

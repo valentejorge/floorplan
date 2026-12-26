@@ -5,7 +5,7 @@ import './style.css';
 
 import { mountAppShell } from './template.js';
 import { api } from './api.js';
-import { initEngine, zoomIn, zoomOut, zoomFit } from './engine.js';
+import { initEngine, zoomIn, zoomOut, zoomReset, zoomFit } from './engine.js';
 import { loadMapData } from './renderer.js';
 import { bindToolsToStage } from './tools.js';
 import { initAssetsCatalog } from './assets-catalog.js';
@@ -26,7 +26,7 @@ import { notify } from './notify.js';
 function bindCameraControls() {
   document.getElementById('btn-zoom-in')?.addEventListener('click', zoomIn);
   document.getElementById('btn-zoom-out')?.addEventListener('click', zoomOut);
-  document.getElementById('btn-zoom-reset')?.addEventListener('click', zoomFit);
+  document.getElementById('btn-zoom-reset')?.addEventListener('click', zoomReset);
   document.getElementById('btn-zoom-fit')?.addEventListener('click', zoomFit);
 }
 

@@ -227,32 +227,41 @@ export const APP_SHELL_HTML = `
           </div>
         </div>
 
-        <!-- Top Horizontal Toolbar (Hidden initially in view mode) -->
-        <div class="fp-toolbar" id="toolbar-panel">
-          <button class="fp-tool-btn active" data-tool="select" data-tooltip="Select / Transform">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Bottom Floating Editor Toolbar (Hidden in View Mode) -->
+        <div class="fp-toolbar" id="toolbar-panel" role="toolbar" aria-label="Floorplan editor tools">
+          <button type="button" class="fp-tool-btn active" data-tool="select" data-tooltip="Select / Marquee (V)" aria-label="Select" aria-pressed="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 2 L4 16 L8 12 L12 18 L14 17 L10 11 L15 10 Z"/>
             </svg>
           </button>
 
-          <div class="fp-toolbar__sep"></div>
+          <button type="button" class="fp-tool-btn" data-tool="hand" data-tooltip="Hand / Pan (H · hold Space)" aria-label="Hand Pan" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/>
+              <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v6"/>
+              <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/>
+              <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+            </svg>
+          </button>
 
-          <button class="fp-tool-btn" data-tool="floor" data-tooltip="Draw Floor Zone">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+          <div class="fp-toolbar__sep" role="separator"></div>
+
+          <button type="button" class="fp-tool-btn" data-tool="floor" data-tooltip="Draw Floor Zone (F)" aria-label="Floor Zone" aria-pressed="false">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
               <rect x="2" y="2" width="16" height="16" rx="1" stroke-dasharray="3 2"/>
             </svg>
           </button>
 
-          <button class="fp-tool-btn" data-tool="wall" data-tooltip="Draw Wall">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <button type="button" class="fp-tool-btn" data-tool="wall" data-tooltip="Draw Wall (W)" aria-label="Wall" aria-pressed="false">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
               <path d="M3 17 L10 4 L17 17"/>
             </svg>
           </button>
 
-          <div class="fp-toolbar__sep"></div>
+          <div class="fp-toolbar__sep" role="separator"></div>
 
-          <button class="fp-tool-btn" data-tool="furniture" data-tooltip="Furniture Catalog">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <button type="button" class="fp-tool-btn" data-tool="furniture" data-tooltip="Furniture Catalog (M)" aria-label="Furniture Catalog" aria-pressed="false">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="8" width="14" height="8" rx="1"/>
               <rect x="5" y="4" width="10" height="4" rx="1"/>
               <line x1="5" y1="16" x2="5" y2="19"/>
@@ -260,13 +269,37 @@ export const APP_SHELL_HTML = `
             </svg>
           </button>
 
-          <button class="fp-tool-btn" data-tool="assets" data-tooltip="IT Assets">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <button type="button" class="fp-tool-btn" data-tool="assets" data-tooltip="IT Assets (A)" aria-label="IT Assets" aria-pressed="false">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="2" width="14" height="16" rx="2"/>
               <rect x="5" y="4" width="10" height="4" rx="1"/>
               <circle cx="13" cy="6" r="1.2" fill="currentColor"/>
               <rect x="5" y="10" width="10" height="4" rx="1"/>
               <circle cx="13" cy="12" r="1.2" fill="currentColor"/>
+            </svg>
+          </button>
+
+          <div class="fp-toolbar__sep" role="separator"></div>
+
+          <button type="button" id="btn-toggle-snap" class="fp-tool-btn fp-tool-btn--toggle active" data-tooltip="Grid Snap: ON (G · hold Alt to bypass)" aria-label="Toggle Grid Snap" aria-pressed="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 15v-2a6 6 0 1 1 12 0v2"/>
+              <path d="M6 15h4v4H6z"/>
+              <path d="M14 15h4v4h-4z"/>
+            </svg>
+          </button>
+
+          <button type="button" id="btn-undo" class="fp-tool-btn" data-tooltip="Undo (Ctrl+Z)" aria-label="Undo" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="9 14 4 9 9 4"/>
+              <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+            </svg>
+          </button>
+
+          <button type="button" id="btn-redo" class="fp-tool-btn" data-tooltip="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 14 20 9 15 4"/>
+              <path d="M4 20v-7a4 4 0 0 1 4-4h12"/>
             </svg>
           </button>
         </div>

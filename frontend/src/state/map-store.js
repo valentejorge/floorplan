@@ -13,6 +13,8 @@ export const EVENTS = Object.freeze({
   SELECTION_CHANGED: 'selection:changed',
   FILTERS_CHANGED: 'filters:changed',
   DIRTY_CHANGED: 'dirty:changed',
+  HISTORY_CHANGED: 'history:changed',
+  SNAP_CHANGED: 'snap:changed',
   TREE_CHANGED: 'tree:changed',
   NAVIGATOR_OPEN: 'navigator:open',
   CREATE_MAP_OPEN: 'create-map:open',
@@ -44,6 +46,8 @@ function createMapStore() {
     microEditNode: null,
     viewFilters: defaultFilters(),
     dirty: false,
+    gridSnapEnabled: true,
+    altBypassSnap: false,
   };
 
   return {
@@ -58,6 +62,8 @@ function createMapStore() {
         microEditNode: null,
         viewFilters: defaultFilters(),
         dirty: false,
+        gridSnapEnabled: true,
+        altBypassSnap: false,
       };
     },
 
@@ -109,6 +115,39 @@ function createMapStore() {
 
     isDirty() {
       return state.dirty;
+    },
+
+    // ── Grid Snap & Alt Bypass ──────────────────────────────────────
+    isGridSnapEnabled() {
+      return state.gridSnapEnabled;
+    },
+
+    setGridSnapEnabled(enabled) {
+      const next = Boolean(enabled);
+      if (state.gridSnapEnabled !== next) {
+        state.gridSnapEnabled = next;
+        emit(EVENTS.SNAP_CHANGED, { enabled: next, effective: next && !state.altBypassSnap });
+      }
+    },
+
+    toggleGridSnap() {
+      this.setGridSnapEnabled(!state.gridSnapEnabled);
+      return state.gridSnapEnabled;
+    },
+
+    setAltBypassSnap(active) {
+      const next = Boolean(active);
+      if (state.altBypassSnap !== next) {
+        state.altBypassSnap = next;
+        emit(EVENTS.SNAP_CHANGED, {
+          enabled: state.gridSnapEnabled,
+          effective: state.gridSnapEnabled && !next,
+        });
+      }
+    },
+
+    isEffectiveSnapEnabled() {
+      return state.gridSnapEnabled && !state.altBypassSnap;
     },
 
     // ── Active Tool & Selection ─────────────────────────────────────
