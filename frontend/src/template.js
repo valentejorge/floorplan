@@ -8,75 +8,109 @@
 export const APP_SHELL_HTML = `
     <!-- ── Topbar ──────────────────────────────────────────────── -->
     <header class="fp-topbar">
-      <div class="fp-topbar__brand fp-flex fp-items-center">
-        <svg class="fp-icon-sm" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="1" y="1" width="16" height="16" rx="2"/>
-          <line x1="1" y1="9" x2="17" y2="9"/>
-          <line x1="9" y1="1" x2="9" y2="17"/>
-        </svg>
-        floorplan
+      <!-- Left: Brand -->
+      <div class="fp-topbar__left">
+        <div class="fp-topbar__brand">
+          <span class="fp-topbar__logo" aria-hidden="true">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="1.5" y="1.5" width="15" height="15" rx="2.5"/>
+              <line x1="1.5" y1="9" x2="16.5" y2="9"/>
+              <line x1="9" y1="1.5" x2="9" y2="16.5"/>
+            </svg>
+          </span>
+          <span class="fp-topbar__title">floorplan</span>
+        </div>
       </div>
 
-      <div class="fp-topbar__search fp-flex fp-justify-center">
+      <!-- Center: Unified Command Search Pill -->
+      <div class="fp-topbar__center">
         <div class="fp-search-wrapper">
-          <input id="search-input" class="fp-topbar__input" type="text" placeholder="Search hostname, IP, MAC, maps…" autocomplete="off" />
-          <button id="search-btn" class="fp-btn-primary">Search</button>
+          <button id="search-btn" type="button" class="fp-search-pill__icon" aria-label="Search" title="Search">
+            <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="9" r="6"/>
+              <line x1="13.5" y1="13.5" x2="17.5" y2="17.5"/>
+            </svg>
+          </button>
+          <input id="search-input" class="fp-topbar__input" type="text" placeholder="Search hostname, IP, MAC, maps…" autocomplete="off" aria-label="Search floorplans and IT assets" />
+          <kbd class="fp-search-pill__kbd" aria-hidden="true">/</kbd>
           <div id="search-results" class="fp-search-results"></div>
         </div>
       </div>
 
-      <div class="fp-flex fp-items-center fp-gap-2">
-        <!-- View Filters Dropdown -->
-        <div class="fp-dropdown">
-          <button id="btn-view-filters" class="fp-btn-secondary">
-            <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3C4.5 3 1.5 10 1.5 10C1.5 10 4.5 17 10 17C15.5 17 18.5 10 18.5 10C18.5 10 15.5 3 10 3Z"/><circle cx="10" cy="10" r="3"/></svg>
-            View
+      <!-- Right: Contextual Toolbar -->
+      <div class="fp-topbar__right" role="toolbar" aria-label="Floorplan actions">
+        <!-- Secondary Canvas Controls -->
+        <div class="fp-topbar__group" role="group" aria-label="View and map utilities">
+          <div class="fp-dropdown">
+            <button id="btn-view-filters" type="button" class="fp-topbar__tool-btn" aria-haspopup="true" aria-expanded="false" title="Map Label Filters">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 3.5C4.8 3.5 1.8 10 1.8 10C1.8 10 4.8 16.5 10 16.5C15.2 16.5 18.2 10 18.2 10C18.2 10 15.2 3.5 10 3.5Z"/>
+                <circle cx="10" cy="10" r="2.75"/>
+              </svg>
+              <span>View</span>
+              <span id="view-filters-badge" class="fp-topbar__badge" style="display:none;">0</span>
+            </button>
+
+            <div id="view-filters-dropdown" class="fp-dropdown__panel">
+              <div class="fp-flex fp-items-center fp-justify-between fp-mb-8">
+                <div class="fp-text-label">Map Labels</div>
+                <button id="btn-clear-filters" type="button" class="fp-btn-clear">Clear</button>
+              </div>
+
+              <label class="fp-filter-label">
+                <input type="checkbox" id="filter-hostname"> Hostname
+              </label>
+              <label class="fp-filter-label">
+                <input type="checkbox" id="filter-ip"> IP Address
+              </label>
+              <label class="fp-filter-label">
+                <input type="checkbox" id="filter-mac"> MAC Address
+              </label>
+              <label class="fp-filter-label">
+                <input type="checkbox" id="filter-user"> User
+              </label>
+            </div>
+          </div>
+
+          <button id="btn-history" type="button" class="fp-topbar__icon-btn" aria-label="Revision History" title="Revision History">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <polyline points="12 7 12 12 15 14"/>
+            </svg>
           </button>
 
-          <div id="view-filters-dropdown" class="fp-dropdown__panel">
-            <div class="fp-flex fp-items-center fp-justify-between fp-mb-8">
-              <div class="fp-text-label">Map Labels</div>
-              <button id="btn-clear-filters" class="fp-btn-clear">Clear</button>
-            </div>
-
-            <label class="fp-filter-label">
-              <input type="checkbox" id="filter-hostname"> Hostname
-            </label>
-            <label class="fp-filter-label">
-              <input type="checkbox" id="filter-ip"> IP Address
-            </label>
-            <label class="fp-filter-label">
-              <input type="checkbox" id="filter-mac"> MAC Address
-            </label>
-            <label class="fp-filter-label">
-              <input type="checkbox" id="filter-user"> User
-            </label>
-          </div>
+          <button id="btn-export-png" type="button" class="fp-topbar__icon-btn" aria-label="Export PNG" title="Export PNG">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+          </button>
         </div>
 
-        <button id="btn-history" class="fp-btn-secondary" title="Revision History">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
-          History
-        </button>
+        <span class="fp-topbar__divider" role="separator" aria-orientation="vertical"></span>
 
-        <button id="btn-export-png" class="fp-btn-secondary" title="Export PNG">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          Export
-        </button>
-
-        <button id="btn-edit-mode" class="fp-btn-primary">
-          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.5 3.5L16.5 5.5L5.5 16.5L3.5 16.5L3.5 14.5L14.5 3.5Z"/></svg>
-          Edit Map
-        </button>
-        <span id="unsaved-indicator" style="display:none;font-size:11px;font-weight:600;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;padding:3px 8px;border-radius:999px;">Unsaved</span>
-        <button id="btn-cancel-edit" class="fp-btn-ghost" style="display:none;">
-          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-          Cancel
-        </button>
-        <button id="btn-save-edit" class="fp-btn-primary" style="display:none;">
-          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-          Save
-        </button>
+        <!-- Primary Mode CTA -->
+        <div class="fp-topbar__cta" role="group" aria-label="Map editing">
+          <span id="unsaved-indicator" class="fp-unsaved-pill" style="display:none;">Unsaved</span>
+          <button id="btn-edit-mode" type="button" class="fp-topbar__primary-btn">
+            <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14.5 3.5L16.5 5.5L5.5 16.5L3.5 16.5L3.5 14.5L14.5 3.5Z"/>
+            </svg>
+            <span>Edit Map</span>
+          </button>
+          <button id="btn-cancel-edit" type="button" class="fp-topbar__ghost-btn" style="display:none;">
+            <span>Cancel</span>
+          </button>
+          <button id="btn-save-edit" type="button" class="fp-topbar__primary-btn" style="display:none;">
+            <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+              <polyline points="17 21 17 13 7 13 7 21"/>
+              <polyline points="7 3 7 8 15 8"/>
+            </svg>
+            <span>Save</span>
+          </button>
+        </div>
       </div>
     </header>
 

@@ -47,6 +47,17 @@ test.describe('Floorplan OCS Inventory E2E', () => {
     expect(box.width).toBeGreaterThan(200);
     expect(box.height).toBeGreaterThan(200);
 
+    // Topbar 3-column alignment: brand left, search mathematically centered, actions right
+    const topbarBox = await page.locator('.fp-topbar').boundingBox();
+    const brandBox = await page.locator('.fp-topbar__brand').boundingBox();
+    const searchBox = await page.locator('.fp-search-wrapper').boundingBox();
+    const actionsBox = await page.locator('.fp-topbar__right').boundingBox();
+    const topbarCenter = topbarBox.x + topbarBox.width / 2;
+    const searchCenter = searchBox.x + searchBox.width / 2;
+    expect(brandBox.x + brandBox.width).toBeLessThan(searchBox.x);
+    expect(Math.abs(searchCenter - topbarCenter)).toBeLessThan(12);
+    expect(actionsBox.x).toBeGreaterThan(searchBox.x + searchBox.width);
+
     // View filters dropdown works
     await page.locator('#btn-view-filters').click();
     await expect(page.locator('#view-filters-dropdown')).toBeVisible();

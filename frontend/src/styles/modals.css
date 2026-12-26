@@ -702,16 +702,16 @@ textarea:focus-visible,
 .fp-search-results {
   display: none;
   position: absolute;
-  top: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: 400px;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  width: 100%;
   max-height: 400px;
   overflow-y: auto;
   background: #fff;
   border: 1px solid var(--fp-border);
-  border-radius: 6px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
   z-index: 200;
 }
 
