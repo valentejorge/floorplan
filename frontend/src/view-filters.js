@@ -11,10 +11,15 @@ export function getFilters() {
 
 function syncFilterBadge(filters) {
   const badge = document.getElementById('view-filters-badge');
-  if (!badge) return;
+  const clearBtn = document.getElementById('btn-clear-filters');
   const activeCount = FILTER_IDS.filter((id) => Boolean(filters[id])).length;
-  badge.textContent = String(activeCount);
-  badge.style.display = activeCount > 0 ? 'inline-flex' : 'none';
+  if (badge) {
+    badge.textContent = String(activeCount);
+    badge.style.display = activeCount > 0 ? 'inline-flex' : 'none';
+  }
+  if (clearBtn) {
+    clearBtn.style.visibility = activeCount > 0 ? 'visible' : 'hidden';
+  }
 }
 
 export function bindViewFilters() {
@@ -63,6 +68,12 @@ export function bindViewFilters() {
     import('./renderer.js').then(({ forceRenderLabels }) => {
       forceRenderLabels();
     });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dropdown && dropdown.style.display === 'block') {
+      setOpen(false);
+    }
   });
 
   document.addEventListener('click', (e) => {

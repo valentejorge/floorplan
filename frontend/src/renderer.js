@@ -1,9 +1,14 @@
 import Konva from 'konva';
-import { zonesLayer, wallsLayer, furnitureLayer, requestRender, animateMapEntrance } from './engine.js';
+import { getStage, zonesLayer, wallsLayer, furnitureLayer, requestRender, animateMapEntrance, syncAdaptiveLabels } from './engine.js';
 import { skinManager } from './skins.js';
 import { buildFurnitureNode, getShadowProps, ASSET_HEIGHT_CM, DEFAULT_HEIGHT_CM } from './furniture.js';
 import { mapStore } from './state/map-store.js';
 import { escapeHtml } from './utils/dom.js';
+import {
+  computeTooltipPosition,
+  computeAdaptiveLabelScale,
+  buildAssetLabelLines,
+} from './utils/positioning.js';
 
 export let currentAssets = [];
 export let currentRoomData = null;
@@ -285,131 +290,138 @@ export function renderAssetContent(group, asset, skinManager) {
   // Only add labels and tooltips if there is assigned IT hardware
   const firstHw = (asset.assigned_hardware && asset.assigned_hardware.length > 0) ? asset.assigned_hardware[0] : null;
   if (firstHw) {
-    // Check view filters from centralized store
     const filters = mapStore.getViewFilters();
-    const showHostname = filters['filter-hostname'];
-    const showIp = filters['filter-ip'];
-    const showMac = filters['filter-mac'];
-    const showUser = filters['filter-user'];
-    
-    const showAny = showHostname || showIp || showMac || showUser;
+    const textLines = buildAssetLabelLines(asset.assigned_hardware, filters);
 
-    if (showAny) {
-      // Build multiline text
-      let textLines = [];
-      if (showHostname) textLines.push(firstHw.hardware_name || 'Unknown');
-      if (showIp) textLines.push(firstHw.ip || 'No IP');
-      if (showMac) textLines.push(firstHw.mac || 'No MAC');
-      if (showUser) textLines.push(firstHw.assignee || 'No User');
-      
-      // If multiple hardware assigned, show count
-      if (asset.assigned_hardware.length > 1) {
-        textLines.push(`+${asset.assigned_hardware.length - 1} more`);
-      }
-      
+    if (textLines.length > 0) {
       const textContent = textLines.join('\n');
-
-      // We want the label to always be readable (horizontal) and rendered ON TOP of the desk (center)
       const parentRot = group.rotation() || 0;
-      
-      // Create a counter-rotated group so its local coordinate system matches the screen's coordinate system
+      const stageScale = getStage()?.scaleX() || 1;
+      const initialLabelScale = computeAdaptiveLabelScale(stageScale);
+
       const labelGroup = new Konva.Group({
         rotation: -parentRot,
-        name: 'asset-label-group'
+        scaleX: initialLabelScale,
+        scaleY: initialLabelScale,
+        name: 'asset-label-group',
+        listening: false,
       });
-      
-      const labelY = 0; // Render directly in the middle of the desk
 
-      // Hardware Name Label Text (create first to measure it)
+      const dotSpace = 18;
+      const padX = 8;
+      const padY = 6;
+
       const label = new Konva.Text({
         text: textContent,
-        fontSize: 10, fontStyle: 'bold', fontFamily: 'sans-serif', fill: '#334155',
-        y: labelY - 5, align: 'center', lineHeight: 1.3,
-        perfectDrawEnabled: false
+        fontSize: 11,
+        fontStyle: '600',
+        fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+        fill: '#1e293b',
+        align: 'left',
+        lineHeight: 1.35,
+        perfectDrawEnabled: false,
+        listening: false,
       });
-      
-      const labelWidth = Math.max(80, label.width() + 24);
-      const labelHeight = label.height() + 8;
-      
-      label.width(labelWidth);
-      label.x(-labelWidth / 2);
-      // Adjust y so the whole block is vertically centered
-      label.y(labelY - labelHeight / 2 + 4);
 
-      // Hardware Name Label Background
+      const contentW = Math.ceil(label.width());
+      const contentH = Math.ceil(label.height());
+      const labelWidth = Math.max(92, dotSpace + contentW + padX * 2);
+      const labelHeight = contentH + padY * 2;
+
+      label.x(-labelWidth / 2 + dotSpace + padX / 2);
+      label.y(-labelHeight / 2 + padY);
+
       const labelBg = new Konva.Rect({
         x: -labelWidth / 2,
-        y: labelY - labelHeight / 2,
+        y: -labelHeight / 2,
         width: labelWidth,
         height: labelHeight,
-        fill: 'rgba(255, 255, 255, 0.9)',
-        cornerRadius: 4,
-        shadowColor: '#000',
-        shadowBlur: 2,
-        shadowOpacity: 0.1,
-        shadowOffsetY: 1,
-        perfectDrawEnabled: false
+        fill: 'rgba(255, 255, 255, 0.96)',
+        stroke: 'rgba(15, 23, 42, 0.16)',
+        strokeWidth: 1,
+        cornerRadius: 6,
+        shadowColor: 'rgba(15, 23, 42, 0.25)',
+        shadowBlur: 8,
+        shadowOffsetY: 2,
+        perfectDrawEnabled: false,
+        listening: false,
       });
       labelGroup.add(labelBg);
       labelGroup.add(label);
 
-      // Status Dot
-      const dotColor = firstHw.status === 'offline' ? '#e53e3e' : 
-                       firstHw.status === 'warning' ? '#d69e2e' : '#10b981'; // Emerald green
-      
-      const dotBg = new Konva.Circle({
-        radius: 5, fill: '#fff', x: -labelWidth / 2 + 10, y: labelY, perfectDrawEnabled: false
-      });
+      const dotColor = firstHw.status === 'offline' ? '#e53e3e' :
+                       firstHw.status === 'warning' ? '#d69e2e' : '#10b981';
+
       const dot = new Konva.Circle({
-        radius: 3.5, fill: dotColor, x: -labelWidth / 2 + 10, y: labelY, perfectDrawEnabled: false
+        radius: 3.5,
+        fill: dotColor,
+        x: -labelWidth / 2 + 11,
+        y: 0,
+        perfectDrawEnabled: false,
+        listening: false,
       });
-      labelGroup.add(dotBg);
       labelGroup.add(dot);
 
       group.add(labelGroup);
     }
-    
+
     // Hover Insights (Tooltip) — always bind, even without label filters
-    const dotColor = firstHw.status === 'offline' ? '#e53e3e' : 
+    const dotColor = firstHw.status === 'offline' ? '#e53e3e' :
                      firstHw.status === 'warning' ? '#d69e2e' : '#10b981';
-    
+
     group.listening(true);
-    
-    // Clean up previous listeners to avoid duplicates if re-rendered
     group.off('mouseenter.tooltip mousemove.tooltip mouseleave.tooltip');
 
-    group.on('mouseenter.tooltip', () => {
+    const placeTooltip = (evt) => {
+      const tooltip = document.getElementById('asset-tooltip');
+      if (!tooltip || !evt) return;
+      const rect = tooltip.getBoundingClientRect();
+      const { left, top } = computeTooltipPosition(
+        evt.clientX,
+        evt.clientY,
+        rect.width || 240,
+        rect.height || 140,
+        window.innerWidth,
+        window.innerHeight,
+        14
+      );
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+    };
+
+    group.on('mouseenter.tooltip', (e) => {
       const layoutEl = document.getElementById('main-layout');
-      if (mapStore.isEditMode() || (layoutEl && layoutEl.classList.contains('is-editing'))) return; // No tooltips in edit mode
-      
+      if (mapStore.isEditMode() || (layoutEl && layoutEl.classList.contains('is-editing'))) return;
+
       document.body.style.cursor = 'pointer';
       const tooltip = document.getElementById('asset-tooltip');
       if (!tooltip) return;
 
-      // Build tooltip for all assigned hardware
       let hwRows = '';
-      asset.assigned_hardware.forEach(hw => {
+      asset.assigned_hardware.forEach((hw, idx) => {
+        const ip = escapeHtml(hw.ip || '—');
         const mac = escapeHtml(hw.mac || '—');
-        const user = escapeHtml(hw.assignee || hw.username || 'system');
+        const user = escapeHtml(hw.username || hw.user || hw.assignee || '—');
         const hwDotColor = hw.status === 'offline' ? '#e53e3e' : hw.status === 'warning' ? '#d69e2e' : '#10b981';
+        const divider = idx > 0 ? 'border-top:1px solid rgba(255,255,255,0.1);padding-top:8px;margin-top:4px;' : '';
         hwRows += `
-          <div class="fp-tooltip__row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:6px;margin-top:4px;">
-            <span class="fp-tooltip__label" style="display:flex;align-items:center;gap:4px;">
+          <div class="fp-tooltip__row" style="${divider}">
+            <span class="fp-tooltip__label" style="display:flex;align-items:center;gap:5px;color:#f8fafc;font-weight:600;">
               <span style="width:6px;height:6px;border-radius:50%;background:${hwDotColor};display:inline-block;"></span>
               ${escapeHtml(hw.hardware_name || 'Unknown')}
             </span>
-            <span class="fp-tooltip__value">${escapeHtml(hw.ip || '—')}</span>
+            <span class="fp-tooltip__value">${ip}</span>
           </div>
           <div class="fp-tooltip__row"><span class="fp-tooltip__label">MAC</span><span class="fp-tooltip__value">${mac}</span></div>
-          <div class="fp-tooltip__row"><span class="fp-tooltip__label">Assignee</span><span class="fp-tooltip__value">${user}</span></div>
+          <div class="fp-tooltip__row"><span class="fp-tooltip__label">User</span><span class="fp-tooltip__value">${user}</span></div>
         `;
       });
 
       tooltip.innerHTML = `
         <div class="fp-tooltip__header">
           <div class="fp-tooltip__title">
-            <div style="width:8px;height:8px;border-radius:50%;background:${dotColor};box-shadow:0 0 8px ${dotColor}80;"></div>
-            ${escapeHtml(firstHw.hardware_name || 'Unknown')}
+            <span style="width:8px;height:8px;border-radius:50%;background:${dotColor};box-shadow:0 0 8px ${dotColor}80;flex-shrink:0;"></span>
+            <span>${escapeHtml(firstHw.hardware_name || 'Unknown')}</span>
           </div>
           <div class="fp-tooltip__subtitle">${asset.assigned_hardware.length} device(s) assigned</div>
         </div>
@@ -417,14 +429,16 @@ export function renderAssetContent(group, asset, skinManager) {
           ${hwRows}
         </div>
       `;
+
+      // Position immediately BEFORE revealing so it never jumps from a stale corner
+      placeTooltip(e.evt);
       tooltip.classList.add('visible');
     });
 
     group.on('mousemove.tooltip', (e) => {
       const tooltip = document.getElementById('asset-tooltip');
       if (tooltip && tooltip.classList.contains('visible')) {
-        tooltip.style.left = e.evt.clientX + 'px';
-        tooltip.style.top = e.evt.clientY + 'px';
+        placeTooltip(e.evt);
       }
     });
 
@@ -438,14 +452,14 @@ export function renderAssetContent(group, asset, skinManager) {
 
 export function forceRenderLabels() {
   if (!furnitureLayer) return;
-  
-  // Re-render only the contents of all furniture without moving them
-  furnitureLayer.getChildren().forEach(group => {
+
+  furnitureLayer.getChildren().forEach((group) => {
     const data = group.getAttr('entityData');
     if (data) {
       group.clearCache();
       renderAssetContent(group, data, skinManager);
     }
   });
+  syncAdaptiveLabels();
   furnitureLayer.getLayer().batchDraw();
 }

@@ -1,4 +1,5 @@
 import Konva from 'konva';
+import { computeAdaptiveLabelScale } from './utils/positioning.js';
 
 export let stage;
 export let backgroundLayer;
@@ -14,6 +15,25 @@ const SCALE_BY = 1.15;
 const MIN_SCALE = 0.05;
 const MAX_SCALE = 20;
 export const GRID_SIZE = 20;
+
+export function syncAdaptiveLabels(scaleOverride) {
+  if (!furnitureLayer || !stage) return;
+  const scale = scaleOverride || stage.scaleX() || 1;
+  const labelScale = computeAdaptiveLabelScale(scale);
+  const hideExtreme = scale < 0.22;
+
+  furnitureLayer.getChildren().forEach((group) => {
+    const labelGroup = group.findOne('.asset-label-group');
+    if (labelGroup) {
+      labelGroup.visible(!hideExtreme);
+      labelGroup.scale({ x: labelScale, y: labelScale });
+      if (group.isCached()) {
+        group.clearCache();
+        group.cache();
+      }
+    }
+  });
+}
 
 export function getStage() { return stage; }
 export function getLayerFloor() { return zonesLayer; }
@@ -243,18 +263,7 @@ export function initEngine(containerId) {
       y: pointer.y - mousePointTo.y * newScale,
     };
     stage.position(newPos);
-    
-    // Dynamic LOD: hide labels if zoomed out too far
-    if (furnitureLayer) {
-      const isZoomedOut = newScale < 0.65;
-      furnitureLayer.getChildren().forEach(group => {
-        const labelGroup = group.findOne('.asset-label-group');
-        if (labelGroup) {
-          labelGroup.visible(!isZoomedOut);
-        }
-      });
-    }
-
+    syncAdaptiveLabels(newScale);
     stage.batchDraw();
   });
 
@@ -383,6 +392,7 @@ export function zoomFit(animate = true) {
   } else {
     stage.scale({ x: newScale, y: newScale });
     stage.position({ x: newX, y: newY });
+    syncAdaptiveLabels(newScale);
     stage.batchDraw();
   }
 }
@@ -428,19 +438,8 @@ function animateStage(newScale, newX, newY, onFinish) {
   if (!container) {
     stage.scale({ x: newScale, y: newScale });
     stage.position({ x: newX, y: newY });
+    syncAdaptiveLabels(newScale);
     stage.batchDraw();
-    
-    // Dynamic LOD
-    if (furnitureLayer) {
-      const isZoomedOut = newScale < 0.65;
-      furnitureLayer.getChildren().forEach(group => {
-        const labelGroup = group.findOne('.asset-label-group');
-        if (labelGroup) {
-          labelGroup.visible(!isZoomedOut);
-        }
-      });
-    }
-
     if (onFinish) onFinish();
     return;
   }
@@ -457,18 +456,7 @@ function animateStage(newScale, newX, newY, onFinish) {
   // Snap Konva instantly (no CPU rendering during animation)
   stage.scale({ x: newScale, y: newScale });
   stage.position({ x: newX, y: newY });
-  
-  // Dynamic LOD
-  if (furnitureLayer) {
-    const isZoomedOut = newScale < 0.65;
-    furnitureLayer.getChildren().forEach(group => {
-      const labelGroup = group.findOne('.asset-label-group');
-      if (labelGroup) {
-        labelGroup.visible(!isZoomedOut);
-      }
-    });
-  }
-
+  syncAdaptiveLabels(newScale);
   stage.batchDraw();
 
   // If no change, return immediately
@@ -519,6 +507,7 @@ export function animateMapEntrance() {
   
   stage.scale({ x: newScale, y: newScale });
   stage.position({ x: newX, y: newY });
+  syncAdaptiveLabels(newScale);
   stage.batchDraw();
 
   const stageContainer = stage.container();
@@ -552,7 +541,10 @@ export function focusNode(node) {
     x: centerX - nodeLocalX * targetScale,
     y: centerY - nodeLocalY * targetScale,
     easing: Konva.Easings.StrongEaseOut,
-    onUpdate: () => stage.batchDraw(),
+    onUpdate: () => {
+      syncAdaptiveLabels(stage.scaleX());
+      stage.batchDraw();
+    },
   }).play();
 }
 

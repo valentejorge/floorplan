@@ -4,6 +4,7 @@
  * Coordinates selection state between the Konva stage and the modular right-dock
  * panels: Hosts (View Mode), Layers (Edit Mode), Properties, and Layout Configuration.
  */
+import Konva from 'konva';
 import {
   getLayerFloor,
   getLayerArchitecture,
@@ -68,9 +69,17 @@ export function refreshExplorer() {
   }
 }
 
+function clearViewSelectionRings() {
+  const layer = getLayerFurniture();
+  if (!layer) return;
+  layer.find('.view-selection-ring').forEach((r) => r.destroy());
+  layer.getLayer()?.batchDraw();
+}
+
 export function selectNodeById(nodeId) {
   selectedNodeId = nodeId;
   mapStore.setSelectedNodeId(nodeId);
+  clearViewSelectionRings();
 
   let node = null;
   for (const { getter } of LAYER_CONFIG) {
@@ -80,34 +89,62 @@ export function selectNodeById(nodeId) {
     if (node) break;
   }
 
+  const isEditing = Boolean(
+    mapStore.isEditMode() || document.getElementById('main-layout')?.classList.contains('is-editing')
+  );
+
   if (node) {
     const entityData = node.getAttr('entityData') || {};
     const assetData = node.getAttr('assetData');
     const tr = getTransformer();
 
-    const isFurniture = entityData.layer === 'furniture';
-    const isAsset = !!assetData || entityData.layer === 'assets';
-    const isWall = !!entityData.wallType || entityData.name === 'Wall' || entityData.name === 'New Wall';
+    if (isEditing) {
+      const isFurniture = entityData.layer === 'furniture';
+      const isAsset = !!assetData || entityData.layer === 'assets';
+      const isWall = !!entityData.wallType || entityData.name === 'Wall' || entityData.name === 'New Wall';
 
-    if (isFurniture || isAsset || isWall) {
-      tr.enabledAnchors([]);
-      tr.resizeEnabled(false);
+      if (isFurniture || isAsset || isWall) {
+        tr.enabledAnchors([]);
+        tr.resizeEnabled(false);
+      } else {
+        tr.enabledAnchors([
+          'top-left',
+          'top-center',
+          'top-right',
+          'middle-right',
+          'bottom-right',
+          'bottom-center',
+          'bottom-left',
+          'middle-left',
+        ]);
+        tr.resizeEnabled(true);
+      }
+
+      tr.nodes([node]);
+      tr.getLayer().batchDraw();
     } else {
-      tr.enabledAnchors([
-        'top-left',
-        'top-center',
-        'top-right',
-        'middle-right',
-        'bottom-right',
-        'bottom-center',
-        'bottom-left',
-        'middle-left',
-      ]);
-      tr.resizeEnabled(true);
+      // View Mode: never show CAD Transformer handles; show a clean highlight ring instead
+      tr.nodes([]);
+      tr.getLayer()?.batchDraw();
+
+      const localRect = node.getClientRect({ relativeTo: node.getParent() });
+      const ring = new Konva.Rect({
+        x: localRect.x - 5,
+        y: localRect.y - 5,
+        width: localRect.width + 10,
+        height: localRect.height + 10,
+        stroke: '#961B7E',
+        strokeWidth: 2,
+        cornerRadius: 8,
+        fill: 'rgba(150, 27, 126, 0.06)',
+        name: 'view-selection-ring',
+        listening: false,
+      });
+      node.getParent()?.add(ring);
+      ring.moveToBottom();
+      node.getLayer()?.batchDraw();
     }
 
-    tr.nodes([node]);
-    tr.getLayer().batchDraw();
     updatePropertiesPanel(node, { onOpenLayoutConfig: openAssetMicroEdit });
     if (onSelectCallback) onSelectCallback(node);
   }
@@ -135,6 +172,7 @@ export function selectNodeById(nodeId) {
 export function clearSelection() {
   selectedNodeId = null;
   mapStore.setSelectedNodeId(null);
+  clearViewSelectionRings();
   getTransformer().nodes([]);
   getTransformer().getLayer()?.batchDraw();
   updatePropertiesPanel(null, { onOpenLayoutConfig: openAssetMicroEdit });
