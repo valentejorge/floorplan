@@ -9,6 +9,7 @@ import {
   computeAdaptiveLabelScale,
   buildAssetLabelLines,
 } from './utils/positioning.js';
+import { computeInventoryHealth, hydrateAssignedHardware } from './utils/inventory-health.js';
 
 export let currentAssets = [];
 export let currentRoomData = null;
@@ -139,9 +140,10 @@ export function loadMapData(data, isInitial = true) {
     });
   }
 
-  // 3. Render Furniture (from history state or separate array)
+  // 3. Render Furniture (hydrating assigned_hardware with live OCS data)
   if (architecture.furniture) {
     architecture.furniture.forEach(item => {
+      const hydratedHardware = hydrateAssignedHardware(item.assigned_hardware || [], currentAssets);
       const fnNode = buildFurnitureNode({
         id: item.id,
         type: item.type || item.layout?.table || 'desk_straight',
@@ -149,7 +151,7 @@ export function loadMapData(data, isInitial = true) {
         y: item.y !== undefined ? item.y : (item.pos_y || 0),
         rotation: item.rotation !== undefined ? item.rotation : (item.layout?.rotation || 0),
         name: item.name || 'Furniture',
-        assigned_hardware: item.assigned_hardware || [],
+        assigned_hardware: hydratedHardware,
         layout: item.layout || null,
         scaleX: item.scaleX || 1,
         scaleY: item.scaleY || 1
@@ -349,12 +351,10 @@ export function renderAssetContent(group, asset, skinManager) {
       labelGroup.add(labelBg);
       labelGroup.add(label);
 
-      const dotColor = firstHw.status === 'offline' ? '#e53e3e' :
-                       firstHw.status === 'warning' ? '#d69e2e' : '#10b981';
-
+      const firstHealth = computeInventoryHealth(firstHw.last_come);
       const dot = new Konva.Circle({
         radius: 3.5,
-        fill: dotColor,
+        fill: firstHealth.color,
         x: -labelWidth / 2 + 11,
         y: 0,
         perfectDrawEnabled: false,
@@ -366,8 +366,7 @@ export function renderAssetContent(group, asset, skinManager) {
     }
 
     // Hover Insights (Tooltip) — always bind, even without label filters
-    const dotColor = firstHw.status === 'offline' ? '#e53e3e' :
-                     firstHw.status === 'warning' ? '#d69e2e' : '#10b981';
+    const primaryHealth = computeInventoryHealth(firstHw.last_come);
 
     group.listening(true);
     group.off('mouseenter.tooltip mousemove.tooltip mouseleave.tooltip');
@@ -379,8 +378,8 @@ export function renderAssetContent(group, asset, skinManager) {
       const { left, top } = computeTooltipPosition(
         evt.clientX,
         evt.clientY,
-        rect.width || 240,
-        rect.height || 140,
+        rect.width || 244,
+        rect.height || 160,
         window.innerWidth,
         window.innerHeight,
         14
@@ -402,28 +401,29 @@ export function renderAssetContent(group, asset, skinManager) {
         const ip = escapeHtml(hw.ip || '—');
         const mac = escapeHtml(hw.mac || '—');
         const user = escapeHtml(hw.username || hw.user || hw.assignee || '—');
-        const hwDotColor = hw.status === 'offline' ? '#e53e3e' : hw.status === 'warning' ? '#d69e2e' : '#10b981';
+        const health = computeInventoryHealth(hw.last_come);
         const divider = idx > 0 ? 'border-top:1px solid rgba(255,255,255,0.1);padding-top:8px;margin-top:4px;' : '';
         hwRows += `
           <div class="fp-tooltip__row" style="${divider}">
             <span class="fp-tooltip__label" style="display:flex;align-items:center;gap:5px;color:#f8fafc;font-weight:600;">
-              <span style="width:6px;height:6px;border-radius:50%;background:${hwDotColor};display:inline-block;"></span>
+              <span style="width:6px;height:6px;border-radius:50%;background:${health.color};display:inline-block;"></span>
               ${escapeHtml(hw.hardware_name || 'Unknown')}
             </span>
             <span class="fp-tooltip__value">${ip}</span>
           </div>
           <div class="fp-tooltip__row"><span class="fp-tooltip__label">MAC</span><span class="fp-tooltip__value">${mac}</span></div>
           <div class="fp-tooltip__row"><span class="fp-tooltip__label">User</span><span class="fp-tooltip__value">${user}</span></div>
+          <div class="fp-tooltip__row"><span class="fp-tooltip__label">Last Contact</span><span class="fp-tooltip__value" style="color:${health.color};">${escapeHtml(health.label)} · ${escapeHtml(health.relativeTime)}</span></div>
         `;
       });
 
       tooltip.innerHTML = `
         <div class="fp-tooltip__header">
           <div class="fp-tooltip__title">
-            <span style="width:8px;height:8px;border-radius:50%;background:${dotColor};box-shadow:0 0 8px ${dotColor}80;flex-shrink:0;"></span>
+            <span style="width:8px;height:8px;border-radius:50%;background:${primaryHealth.color};box-shadow:0 0 8px ${primaryHealth.color}80;flex-shrink:0;"></span>
             <span>${escapeHtml(firstHw.hardware_name || 'Unknown')}</span>
           </div>
-          <div class="fp-tooltip__subtitle">${asset.assigned_hardware.length} device(s) assigned</div>
+          <div class="fp-tooltip__subtitle">${escapeHtml(primaryHealth.label)} · ${asset.assigned_hardware.length} device(s) assigned</div>
         </div>
         <div class="fp-tooltip__body">
           ${hwRows}

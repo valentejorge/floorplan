@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { notify } from './notify.js';
 import { mapStore } from './state/map-store.js';
 import { escapeHtml } from './utils/dom.js';
+import { computeInventoryHealth } from './utils/inventory-health.js';
 
 let unmappedAssets = [];
 
@@ -69,11 +70,11 @@ export function renderAssetsCatalog(filter = '') {
     item.style.cursor = 'grab';
     item.draggable = true;
 
-    const dotColor =
-      asset.status === 'offline' ? '#e53e3e' : asset.status === 'warning' ? '#d69e2e' : '#5cb85c';
+    const health = computeInventoryHealth(asset.last_come);
+    const dotColor = health.color;
 
     item.innerHTML = `
-      <div class="fp-explorer__item-icon" style="background-color:${dotColor}; width:8px; height:8px; border-radius:50%; box-shadow:0 0 6px ${dotColor}66;"></div>
+      <div class="fp-explorer__item-icon" title="${escapeHtml(health.label)} · ${escapeHtml(health.relativeTime)}" style="background-color:${dotColor}; width:8px; height:8px; border-radius:50%; box-shadow:0 0 6px ${dotColor}66;"></div>
       <div class="fp-explorer__item-name" style="flex:1;">
         <div style="font-weight:600;font-size:11px;">${escapeHtml(asset.hardware_name || 'Unknown')}</div>
         <div style="color:var(--fp-text-muted);font-size:10px;">${escapeHtml(asset.ip || 'No IP')}</div>

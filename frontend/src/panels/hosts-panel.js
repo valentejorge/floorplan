@@ -4,6 +4,7 @@
 import Konva from 'konva';
 import { getLayerFurniture, getTransformer } from '../engine.js';
 import { escapeHtml } from '../utils/dom.js';
+import { computeInventoryHealth } from '../utils/inventory-health.js';
 
 /**
  * Renders host details in the bottom properties panel (View Mode).
@@ -28,16 +29,29 @@ export function renderHostDetails(hw, panel) {
   const ip = hw.ip || hw.ipaddr || 'N/A';
   const mac = hw.mac || 'N/A';
   const systemId = hw.hardware_id || hw.id || '';
+  const health = computeInventoryHealth(hw.last_come);
+  const lastInventory = hw.last_date ? String(hw.last_date).split(' ')[0] : 'N/A';
 
   panel.innerHTML = `
     <div class="fp-properties__title">Details</div>
     <div class="fp-props-container">
       <table class="fp-props-table">
+        <tr>
+          <th>Status:</th>
+          <td>
+            <span style="display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:600;background:${health.badgeBg};color:${health.badgeText};">
+              <span style="width:6px;height:6px;border-radius:50%;background:${health.color};display:inline-block;"></span>
+              ${escapeHtml(health.label)}
+            </span>
+          </td>
+        </tr>
         <tr><th>Hostname:</th><td>${escapeHtml(hostname)}</td></tr>
         <tr><th>Description:</th><td>${escapeHtml(description)}</td></tr>
         <tr><th>User:</th><td>${escapeHtml(user)}</td></tr>
         <tr><th>IP:</th><td>${escapeHtml(ip)}</td></tr>
         <tr><th>MAC:</th><td>${escapeHtml(mac)}</td></tr>
+        <tr><th>Last Contact:</th><td title="${escapeHtml(hw.last_come || 'Never')}">${escapeHtml(health.relativeTime)}</td></tr>
+        <tr><th>Last Inventory:</th><td>${escapeHtml(lastInventory)}</td></tr>
       </table>
       ${
         systemId
@@ -97,7 +111,7 @@ export function renderHostsList(body, { selectedNodeId, onSelectNode }) {
     item.dataset.id = parentGroup.id();
 
     const hwName = typeof asset === 'object' ? asset.hardware_name || 'Unknown' : `ID: ${asset}`;
-    const type = typeof asset === 'object' ? asset.type || 'ASSET' : 'ASSET';
+    const health = computeInventoryHealth(typeof asset === 'object' ? asset.last_come : null);
 
     item.innerHTML = `
       <div class="fp-explorer__item-icon" style="display:flex;align-items:center;margin-right:6px;color:var(--fp-primary,#961b7e);">
@@ -110,7 +124,7 @@ export function renderHostsList(body, { selectedNodeId, onSelectNode }) {
       <div class="fp-explorer__item-name" style="flex:1;">
         <div style="font-weight:600;font-size:11px;">${escapeHtml(hwName)}</div>
       </div>
-      <div style="color:var(--fp-text-muted);font-size:10px;text-transform:uppercase;">${escapeHtml(type)}</div>
+      <span title="${escapeHtml(health.label)} · Last contact: ${escapeHtml(health.relativeTime)}" style="width:7px;height:7px;border-radius:50%;background:${health.color};flex-shrink:0;"></span>
     `;
 
     item.addEventListener('click', () => {

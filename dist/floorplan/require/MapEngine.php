@@ -120,7 +120,9 @@ class MapEngine
                    ANY_VALUE(n.IPADDRESS) as ip,
                    ANY_VALUE(n.MACADDR) as mac,
                    ANY_VALUE(h.DESCRIPTION) as description,
-                   ANY_VALUE(h.USERID) as username
+                   ANY_VALUE(h.USERID) as username,
+                   ANY_VALUE(h.LASTCOME) as last_come,
+                   ANY_VALUE(h.LASTDATE) as last_date
             FROM plugin_floorplan_assets a
             LEFT JOIN hardware h ON a.hardware_id = h.ID
             LEFT JOIN networks n ON n.HARDWARE_ID = h.ID
@@ -130,8 +132,9 @@ class MapEngine
         $assetsStmt->execute([$roomId]);
 
         $assets = [];
+        $liveByHwId = [];
         while ($row = $assetsStmt->fetch()) {
-            $assets[] = [
+            $item = [
                 'hardware_id' => (int) $row['hardware_id'],
                 'pos_x' => (float) $row['pos_x'],
                 'pos_y' => (float) $row['pos_y'],
@@ -141,7 +144,82 @@ class MapEngine
                 'mac' => $row['mac'],
                 'description' => $row['description'],
                 'username' => $row['username'],
+                'last_come' => $row['last_come'],
+                'last_date' => $row['last_date'],
             ];
+            $assets[] = $item;
+            $liveByHwId[$item['hardware_id']] = $item;
+        }
+
+        // Hydrate furniture.assigned_hardware with live OCS hardware/network metadata
+        if (!empty($architecture['furniture']) && is_array($architecture['furniture'])) {
+            $missingIds = [];
+            foreach ($architecture['furniture'] as $furn) {
+                if (!empty($furn['assigned_hardware']) && is_array($furn['assigned_hardware'])) {
+                    foreach ($furn['assigned_hardware'] as $hw) {
+                        $hwId = is_array($hw) ? (int) ($hw['hardware_id'] ?? $hw['id'] ?? 0) : (int) $hw;
+                        if ($hwId > 0 && !isset($liveByHwId[$hwId])) {
+                            $missingIds[$hwId] = $hwId;
+                        }
+                    }
+                }
+            }
+
+            if (!empty($missingIds)) {
+                $placeholders = implode(',', array_fill(0, count($missingIds), '?'));
+                $extraStmt = $this->pdo->prepare("
+                    SELECT h.ID as hardware_id,
+                           ANY_VALUE(h.NAME) as hardware_name,
+                           ANY_VALUE(n.IPADDRESS) as ip,
+                           ANY_VALUE(n.MACADDR) as mac,
+                           ANY_VALUE(h.DESCRIPTION) as description,
+                           ANY_VALUE(h.USERID) as username,
+                           ANY_VALUE(h.LASTCOME) as last_come,
+                           ANY_VALUE(h.LASTDATE) as last_date
+                    FROM hardware h
+                    LEFT JOIN networks n ON n.HARDWARE_ID = h.ID
+                    WHERE h.ID IN ({$placeholders})
+                    GROUP BY h.ID
+                ");
+                $extraStmt->execute(array_values($missingIds));
+                while ($row = $extraStmt->fetch()) {
+                    $hwId = (int) $row['hardware_id'];
+                    $liveByHwId[$hwId] = [
+                        'hardware_id' => $hwId,
+                        'hardware_name' => $row['hardware_name'] ?: 'Unknown',
+                        'ip' => $row['ip'],
+                        'mac' => $row['mac'],
+                        'description' => $row['description'],
+                        'username' => $row['username'],
+                        'last_come' => $row['last_come'],
+                        'last_date' => $row['last_date'],
+                    ];
+                }
+            }
+
+            foreach ($architecture['furniture'] as &$furn) {
+                if (!empty($furn['assigned_hardware']) && is_array($furn['assigned_hardware'])) {
+                    foreach ($furn['assigned_hardware'] as &$hw) {
+                        $hwId = is_array($hw) ? (int) ($hw['hardware_id'] ?? $hw['id'] ?? 0) : (int) $hw;
+                        if ($hwId > 0 && isset($liveByHwId[$hwId])) {
+                            $base = is_array($hw) ? $hw : ['hardware_id' => $hwId];
+                            $live = $liveByHwId[$hwId];
+                            $hw = array_merge($base, [
+                                'hardware_id' => $live['hardware_id'],
+                                'hardware_name' => $live['hardware_name'],
+                                'ip' => $live['ip'] ?? ($base['ip'] ?? null),
+                                'mac' => $live['mac'] ?? ($base['mac'] ?? null),
+                                'description' => $live['description'] ?? ($base['description'] ?? null),
+                                'username' => $live['username'] ?? ($base['username'] ?? null),
+                                'last_come' => $live['last_come'],
+                                'last_date' => $live['last_date'],
+                            ]);
+                        }
+                    }
+                    unset($hw);
+                }
+            }
+            unset($furn);
         }
 
         return [
@@ -436,7 +514,13 @@ class MapEngine
     public function getUnmappedAssets(): array
     {
         $stmt = $this->pdo->query('
-            SELECT h.ID as hardware_id, h.NAME as hardware_name, MAX(n.IPADDRESS) as ip, MAX(n.MACADDR) as mac
+            SELECT h.ID as hardware_id,
+                   h.NAME as hardware_name,
+                   MAX(n.IPADDRESS) as ip,
+                   MAX(n.MACADDR) as mac,
+                   MAX(h.USERID) as username,
+                   MAX(h.LASTCOME) as last_come,
+                   MAX(h.LASTDATE) as last_date
             FROM hardware h
             LEFT JOIN plugin_floorplan_assets a ON h.ID = a.hardware_id
             LEFT JOIN networks n ON h.ID = n.HARDWARE_ID
@@ -453,7 +537,9 @@ class MapEngine
                 'hardware_name' => $row['hardware_name'] ?: 'Unknown',
                 'ip' => $row['ip'],
                 'mac' => $row['mac'],
-                'status' => 'online',
+                'username' => $row['username'],
+                'last_come' => $row['last_come'],
+                'last_date' => $row['last_date'],
             ];
         }
         return $assets;

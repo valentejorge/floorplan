@@ -39,7 +39,9 @@ class MapEngineTest extends TestCase
                 ID INT AUTO_INCREMENT PRIMARY KEY,
                 NAME VARCHAR(255) NOT NULL,
                 DESCRIPTION VARCHAR(255) DEFAULT NULL,
-                USERID VARCHAR(255) DEFAULT NULL
+                USERID VARCHAR(255) DEFAULT NULL,
+                LASTCOME DATETIME DEFAULT NULL,
+                LASTDATE DATETIME DEFAULT NULL
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         ');
 
@@ -103,12 +105,12 @@ class MapEngineTest extends TestCase
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         ');
 
-        // Seed sample OCS hardware
+        // Seed sample OCS hardware with varied inventory contact timestamps
         $this->db->exec("
-            INSERT INTO hardware (ID, NAME, DESCRIPTION, USERID) VALUES
-            (1, 'SRV-DC-01', 'Core Domain Controller', 'admin'),
-            (2, 'WS-DEV-042', 'Developer Workstation', 'jorge.silva'),
-            (3, 'PRT-FIN-01', 'Finance Laser Printer', 'system')
+            INSERT INTO hardware (ID, NAME, DESCRIPTION, USERID, LASTCOME, LASTDATE) VALUES
+            (1, 'SRV-DC-01', 'Core Domain Controller', 'admin', '2026-12-26 12:00:00', '2026-12-26 11:30:00'),
+            (2, 'WS-DEV-042', 'Developer Workstation', 'jorge.silva', '2026-12-20 09:00:00', '2026-12-19 09:00:00'),
+            (3, 'PRT-FIN-01', 'Finance Laser Printer', 'system', NULL, NULL)
         ");
 
         $this->db->exec("
@@ -356,6 +358,42 @@ class MapEngineTest extends TestCase
         $this->assertSame('AA:BB:CC:DD:EE:01', $asset['mac']);
         $this->assertSame('Core Domain Controller', $asset['description']);
         $this->assertSame('admin', $asset['username']);
+        $this->assertSame('2026-12-26 12:00:00', $asset['last_come']);
+        $this->assertSame('2026-12-26 11:30:00', $asset['last_date']);
+    }
+
+    public function testGetRoomHydratesFurnitureAssignedHardwareWithLiveOcsMetadata(): void
+    {
+        $roomId = $this->engine->createLocation(null, 'room', 'Live Sync Room');
+
+        // Save room with stale/minimal assigned_hardware inside architecture JSON
+        $this->engine->saveRoom($roomId, 1200, 800, [
+            'architecture' => [
+                'walls' => [],
+                'furniture' => [
+                    [
+                        'id' => 'desk-1',
+                        'x' => 100,
+                        'y' => 100,
+                        'assigned_hardware' => [
+                            ['hardware_id' => 2, 'hardware_name' => 'OLD-NAME', 'ip' => '0.0.0.0'],
+                        ],
+                    ],
+                ],
+            ],
+            'assets' => [
+                ['hardware_id' => 2, 'pos_x' => 100, 'pos_y' => 100, 'rotation' => 0],
+            ],
+        ], 'admin');
+
+        $retrieved = $this->engine->getRoom($roomId);
+        $hw = $retrieved['architecture']['furniture'][0]['assigned_hardware'][0];
+
+        $this->assertSame('WS-DEV-042', $hw['hardware_name']);
+        $this->assertSame('192.168.10.42', $hw['ip']);
+        $this->assertSame('jorge.silva', $hw['username']);
+        $this->assertSame('2026-12-20 09:00:00', $hw['last_come']);
+        $this->assertSame('2026-12-19 09:00:00', $hw['last_date']);
     }
 
     public function testGetTreeHierarchy(): void

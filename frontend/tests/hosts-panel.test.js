@@ -16,7 +16,7 @@ describe('panels/hosts-panel renderHostDetails', () => {
     expect(panel.innerHTML).toBe('');
   });
 
-  it('renders escaped host metadata and OCS link safely', () => {
+  it('renders escaped host metadata, inventory health status, and OCS link safely', () => {
     renderHostDetails(
       {
         hardware_id: 42,
@@ -25,6 +25,8 @@ describe('panels/hosts-panel renderHostDetails', () => {
         username: 'jorge',
         ip: '10.0.0.5',
         mac: 'AA:BB:CC:DD:EE:FF',
+        last_come: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+        last_date: '2026-12-26 10:00:00',
       },
       panel
     );
@@ -34,6 +36,9 @@ describe('panels/hosts-panel renderHostDetails', () => {
     expect(panel.querySelector('script')).toBeNull();
     expect(panel.textContent).toContain('PC-<script>alert(1)</script>');
     expect(panel.textContent).toContain('10.0.0.5');
+    expect(panel.textContent).toContain('Active');
+    expect(panel.textContent).toContain('Last Contact');
+    expect(panel.textContent).toContain('Last Inventory');
 
     const link = panel.querySelector('a');
     expect(link).not.toBeNull();
