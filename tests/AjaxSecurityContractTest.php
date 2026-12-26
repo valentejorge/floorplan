@@ -68,6 +68,7 @@ class AjaxSecurityContractTest extends TestCase
             ['POST', 'save_room.php'],
             ['POST', 'create_map.php'],
             ['POST', 'manage_tree.php'],
+            ['POST', 'restore_revision.php'],
         ];
 
         foreach ($endpoints as [$method, $path]) {
@@ -83,7 +84,7 @@ class AjaxSecurityContractTest extends TestCase
 
     public function testMutatingEndpointsRejectGetWith405(): void
     {
-        foreach (['save_room.php', 'create_map.php', 'manage_tree.php'] as $path) {
+        foreach (['save_room.php', 'create_map.php', 'manage_tree.php', 'restore_revision.php'] as $path) {
             $res = $this->request('GET', $path);
             $this->assertSame(
                 405,

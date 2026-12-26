@@ -8,6 +8,7 @@ vendor/
 
 # ---------- Build / Dist ----------
 frontend/dist/
+release/
 *.bundle.js
 *.bundle.js.map
 

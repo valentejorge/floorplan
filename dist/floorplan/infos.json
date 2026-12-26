@@ -1,7 +1,7 @@
 {
   "name": "floorplan",
   "displayName": "Floorplan CAD",
-  "version": "1.0",
+  "version": "1.1.0",
   "description": {
     "en": "Interactive CAD Floorplan",
     "fr": "Plan interactif",

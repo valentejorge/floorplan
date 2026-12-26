@@ -311,6 +311,43 @@ class MapEngine
     }
 
     /**
+     * Restores a room to a previous revision snapshot and records a new audit revision.
+     *
+     * @return int The newly created revision ID recording this restore action.
+     */
+    public function restoreRevision(int $roomId, int $revisionId, string $userId = 'system'): int
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT map_snapshot FROM plugin_floorplan_revisions WHERE id = ? AND room_id = ?'
+        );
+        $stmt->execute([$revisionId, $roomId]);
+        $row = $stmt->fetch();
+
+        if (!$row) {
+            throw new InvalidArgumentException('Revision not found');
+        }
+
+        $snapshot = json_decode((string) $row['map_snapshot'], true);
+        if (!is_array($snapshot)) {
+            throw new InvalidArgumentException('Corrupted revision snapshot');
+        }
+
+        $width = isset($snapshot['canvas_width']) ? (int) $snapshot['canvas_width'] : 1200;
+        $height = isset($snapshot['canvas_height']) ? (int) $snapshot['canvas_height'] : 800;
+
+        // Preserve existing thumbnail if present
+        $thumbStmt = $this->pdo->prepare('SELECT thumbnail FROM plugin_floorplan_rooms_data WHERE room_id = ?');
+        $thumbStmt->execute([$roomId]);
+        $existingThumb = $thumbStmt->fetchColumn();
+
+        return $this->saveRoom($roomId, $width, $height, [
+            'architecture' => is_array($snapshot['architecture'] ?? null) ? $snapshot['architecture'] : [],
+            'assets' => is_array($snapshot['assets'] ?? null) ? $snapshot['assets'] : [],
+            'thumbnail' => is_string($existingThumb) ? $existingThumb : null,
+        ], $userId);
+    }
+
+    /**
      * GET /api/search?q={query} logic
      */
     public function searchAsset(string $query): array

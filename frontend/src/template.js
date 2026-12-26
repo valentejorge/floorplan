@@ -54,6 +54,16 @@ export const APP_SHELL_HTML = `
           </div>
         </div>
 
+        <button id="btn-history" class="fp-btn-secondary" title="Revision History">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+          History
+        </button>
+
+        <button id="btn-export-png" class="fp-btn-secondary" title="Export PNG">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export
+        </button>
+
         <button id="btn-edit-mode" class="fp-btn-primary">
           <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.5 3.5L16.5 5.5L5.5 16.5L3.5 16.5L3.5 14.5L14.5 3.5Z"/></svg>
           Edit Map
@@ -445,6 +455,20 @@ export const APP_SHELL_HTML = `
             <button class="fp-btn fp-btn--outline" id="btn-cancel-prop">Cancel</button>
             <button class="fp-btn fp-btn--primary" id="btn-save-prop">Save</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Revision History Modal (Time Travel) ─────────────────── -->
+    <div id="history-modal" class="fp-modal">
+      <div class="fp-modal__content" style="width: 520px; max-width: 92vw; padding: 0; overflow: hidden; border-radius: 8px;">
+        <div class="fp-navigator__header">
+          <div class="fp-navigator__title">Revision History</div>
+          <div style="flex:1;"></div>
+          <button id="history-modal-close" class="fp-navigator__close" title="Close">&times;</button>
+        </div>
+        <div id="history-modal-body" style="padding: 16px; max-height: 60vh; overflow-y: auto; background: #f8fafc;">
+          <div class="fp-nav-empty">No saved revisions yet.</div>
         </div>
       </div>
     </div>

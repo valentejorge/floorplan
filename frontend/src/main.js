@@ -20,6 +20,7 @@ import { bindExplorerControls } from './explorer.js';
 import { populateFurnitureCatalog } from './furniture-catalog.js';
 import { bindMapNavigator, openMapNavigator, updateBreadcrumb, getMapTree, setMapTree } from './map-navigator.js';
 import { bindCreateMap } from './create-map.js';
+import { bindHistoryModal } from './history-modal.js';
 import { notify } from './notify.js';
 
 function bindCameraControls() {
@@ -55,6 +56,7 @@ async function init() {
   populateFurnitureCatalog();
   initAssetsCatalog();
   bindCreateMap();
+  bindHistoryModal();
   bindEscapeClose();
   
   // Auto-Load first map

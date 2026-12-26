@@ -174,6 +174,25 @@ test.describe('Floorplan OCS Inventory E2E', () => {
       expect(persisted.revisions.status).toBe('success');
       expect(persisted.revisions.data.length).toBeGreaterThanOrEqual(1);
       expect(persisted.revisions.data[0].user_id).toBe(OCS_USER);
+
+      // Re-open our E2E room and test the Time Travel History modal + Restore flow
+      await page.locator('#search-input').fill(roomName);
+      await page.locator('#search-btn').click();
+      await page.locator('.fp-search-results__item', { hasText: roomName }).first().click();
+      await expect(page.locator('#breadcrumb')).toContainText(roomName);
+
+      await page.locator('#btn-history').click();
+      await expect(page.locator('#history-modal')).toHaveClass(/visible/);
+      await expect(page.locator('#history-modal-body .fp-revision-row').first()).toBeVisible();
+
+      const restorePromise = page.waitForResponse(
+        (res) => res.url().includes('restore_revision.php') && res.request().method() === 'POST'
+      );
+      await page.locator('#history-modal-body .fp-btn-restore-rev').first().click();
+      const restoreResp = await restorePromise;
+      expect(restoreResp.status()).toBe(200);
+      await expect(page.locator('#history-modal')).not.toHaveClass(/visible/);
+
       expect(pageErrors).toEqual([]);
     } finally {
       // Clean up temporary E2E room so live dev DB stays spotless

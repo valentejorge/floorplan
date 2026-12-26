@@ -263,6 +263,48 @@ class MapEngineTest extends TestCase
         $this->assertCount(1, $revisions[1]['map_snapshot']['assets']);
     }
 
+    public function testRestoreRevisionRevertsRoomStateAndRecordsNewAuditEntry(): void
+    {
+        $roomId = $this->engine->createLocation(null, 'room', 'Time Travel Room');
+
+        $rev1 = $this->engine->saveRoom($roomId, 1200, 800, [
+            'architecture' => ['walls' => [['id' => 'w-initial']]],
+            'assets' => [['hardware_id' => 1, 'pos_x' => 50, 'pos_y' => 60, 'rotation' => 0]],
+        ], 'alice');
+
+        $this->engine->saveRoom($roomId, 1600, 1000, [
+            'architecture' => ['walls' => []],
+            'assets' => [],
+        ], 'bob');
+
+        // Restore rev1 as charlie -> state reverts to rev1 AND creates rev3
+        $rev3 = $this->engine->restoreRevision($roomId, $rev1, 'charlie');
+        $this->assertGreaterThan($rev1, $rev3);
+
+        $room = $this->engine->getRoom($roomId);
+        $this->assertSame(1200, $room['room_data']['canvas_width']);
+        $this->assertCount(1, $room['architecture']['walls']);
+        $this->assertSame('w-initial', $room['architecture']['walls'][0]['id']);
+        $this->assertCount(1, $room['assets']);
+        $this->assertSame(1, $room['assets'][0]['hardware_id']);
+
+        $revisions = $this->engine->getRevisions($roomId);
+        $this->assertCount(3, $revisions);
+        $this->assertSame($rev3, $revisions[0]['id']);
+        $this->assertSame('charlie', $revisions[0]['user_id']);
+    }
+
+    public function testRestoreRevisionRejectsWrongRoomOrMissingRevision(): void
+    {
+        $roomA = $this->engine->createLocation(null, 'room', 'Room A');
+        $roomB = $this->engine->createLocation(null, 'room', 'Room B');
+
+        $revA = $this->engine->saveRoom($roomA, 1200, 800, ['architecture' => []], 'admin');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->engine->restoreRevision($roomB, $revA, 'admin');
+    }
+
     public function testSaveRoomRejectsInvalidDimensions(): void
     {
         $roomId = $this->engine->createLocation(null, 'room', 'Validation Room');
