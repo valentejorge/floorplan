@@ -372,17 +372,17 @@ function getSafeArea() {
   const h = stage ? stage.height() : 800;
   
   const margin = 16;
-  const topOffset = 80; // Generous clearance for breadcrumb (16px top + 38px height + 26px gap)
+  const topOffset = 56; // Clean clearance below breadcrumb (16px top + 34px height + 6px gap)
   const explorerW = (isEditing ? 276 : 240) + margin;
   
   let safeX, safeY, safeW, safeH;
   
   if (isEditing) {
-    // Edit Mode: Explorer is on the RIGHT, bottom toolbar is at bottom
+    // Edit Mode: Explorer is on the RIGHT, minimalist control pill is at bottom
     safeX = margin;
     safeW = w - explorerW - margin;
     safeY = topOffset;
-    safeH = h - topOffset - 64;
+    safeH = h - topOffset - 60;
   } else {
     // View Mode: Explorer is on the LEFT
     safeX = explorerW + margin;
@@ -419,7 +419,7 @@ export function zoomFit(animate = true) {
   const safe = getSafeArea();
   const bbox = getMapBoundingBox();
   
-  const padding = 0.88;
+  const padding = 0.95;
   const scaleX = (safe.width * padding) / bbox.width;
   const scaleY = (safe.height * padding) / bbox.height;
   
@@ -537,7 +537,7 @@ export function animateMapEntrance() {
   const safe = getSafeArea();
   const bbox = getMapBoundingBox();
   
-  const padding = 0.88;
+  const padding = 0.95;
   const scaleX = (safe.width * padding) / (bbox.width || 1);
   const scaleY = (safe.height * padding) / (bbox.height || 1);
   
