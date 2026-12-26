@@ -6,37 +6,42 @@ import { mapStore, EVENTS } from './state/map-store.js';
 export function checkEditMode() {
   return new Promise((resolve) => {
     const layout = document.getElementById('main-layout');
-    if (mapStore.isEditMode() || (layout && layout.classList.contains('is-editing'))) {
-      const modal = document.getElementById('confirm-modal');
-      const btnCancel = document.getElementById('confirm-modal-cancel');
-      const btnOk = document.getElementById('confirm-modal-ok');
+    const inEdit = mapStore.isEditMode() || (layout && layout.classList.contains('is-editing'));
+    if (!inEdit) return resolve(true);
 
-      if (!modal || !btnCancel || !btnOk) return resolve(true);
-
-      modal.classList.add('visible');
-
-      const cleanup = () => {
-        modal.classList.remove('visible');
-        btnCancel.removeEventListener('click', onCancel);
-        btnOk.removeEventListener('click', onOk);
-      };
-
-      const onCancel = () => {
-        cleanup();
-        resolve(false);
-      };
-
-      const onOk = () => {
-        cleanup();
-        document.getElementById('btn-cancel-edit')?.click();
-        resolve(true);
-      };
-
-      btnCancel.addEventListener('click', onCancel);
-      btnOk.addEventListener('click', onOk);
-    } else {
-      resolve(true);
+    // If no unsaved edits exist, exit edit mode cleanly without blocking dialog
+    if (!mapStore.isDirty()) {
+      document.getElementById('btn-cancel-edit')?.click();
+      return resolve(true);
     }
+
+    const modal = document.getElementById('confirm-modal');
+    const btnCancel = document.getElementById('confirm-modal-cancel');
+    const btnOk = document.getElementById('confirm-modal-ok');
+
+    if (!modal || !btnCancel || !btnOk) return resolve(true);
+
+    modal.classList.add('visible');
+
+    const cleanup = () => {
+      modal.classList.remove('visible');
+      btnCancel.removeEventListener('click', onCancel);
+      btnOk.removeEventListener('click', onOk);
+    };
+
+    const onCancel = () => {
+      cleanup();
+      resolve(false);
+    };
+
+    const onOk = () => {
+      cleanup();
+      document.getElementById('btn-cancel-edit')?.click();
+      resolve(true);
+    };
+
+    btnCancel.addEventListener('click', onCancel);
+    btnOk.addEventListener('click', onOk);
   });
 }
 
@@ -64,8 +69,16 @@ export function bindModeToggle() {
   const btnEdit = document.getElementById('btn-edit-mode');
   const btnCancel = document.getElementById('btn-cancel-edit');
   const btnSave = document.getElementById('btn-save-edit');
+  const unsavedBadge = document.getElementById('unsaved-indicator');
+
+  const syncUnsavedIndicator = () => {
+    if (!unsavedBadge) return;
+    unsavedBadge.style.display = mapStore.isEditMode() && mapStore.isDirty() ? 'inline-flex' : 'none';
+  };
 
   on(EVENTS.ASSET_SELECT, handleAssetSelect);
+  on(EVENTS.DIRTY_CHANGED, syncUnsavedIndicator);
+  on(EVENTS.MODE_CHANGED, syncUnsavedIndicator);
 
   if (!btnEdit || !btnCancel || !btnSave) return;
 

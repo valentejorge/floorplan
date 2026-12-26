@@ -81,3 +81,48 @@ export function snapWallAngle(startPos, rawEndPos, gridSize = 20) {
     y: snapValue(startPos.y + dy, gridSize),
   };
 }
+
+/**
+ * Computes `{ dx, dy }` offset for keyboard arrow nudging.
+ * Uses `gridSize` normally, or 5px fine step when Shift is held.
+ *
+ * @param {string} key
+ * @param {boolean} shiftKey
+ * @param {number} [gridSize=20]
+ * @returns {{dx: number, dy: number}|null}
+ */
+export function computeNudgeDelta(key, shiftKey, gridSize = 20) {
+  const step = shiftKey ? 5 : gridSize;
+  switch (key) {
+    case 'ArrowLeft':
+      return { dx: -step, dy: 0 };
+    case 'ArrowRight':
+      return { dx: step, dy: 0 };
+    case 'ArrowUp':
+      return { dx: 0, dy: -step };
+    case 'ArrowDown':
+      return { dx: 0, dy: step };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Builds a deep-cloned duplicate furniture payload offset by `offsetPx`.
+ * Strips `assigned_hardware` so a physical OCS asset is never duplicated across desks.
+ *
+ * @param {Record<string, any>} sourceData
+ * @param {string} newId
+ * @param {number} [offsetPx=20]
+ * @returns {Record<string, any>}
+ */
+export function buildDuplicatePayload(sourceData, newId, offsetPx = 20) {
+  const clone = JSON.parse(JSON.stringify(sourceData || {}));
+  clone.id = newId;
+  clone.x = (clone.x ?? clone.pos_x ?? 0) + offsetPx;
+  clone.y = (clone.y ?? clone.pos_y ?? 0) + offsetPx;
+  if ('assigned_hardware' in clone) {
+    clone.assigned_hardware = [];
+  }
+  return clone;
+}

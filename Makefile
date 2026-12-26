@@ -1,4 +1,4 @@
-.PHONY: test test-backend test-frontend lint lint-php lint-js build check
+.PHONY: test test-backend test-frontend test-e2e lint lint-php lint-js build check
 
 PHP ?= php -d extension=pdo_mysql
 PHPUNIT ?= $(PHP) phpunit.phar
@@ -10,6 +10,9 @@ test-backend:
 
 test-frontend:
 	npm --prefix frontend test
+
+test-e2e:
+	npm --prefix frontend run test:e2e
 
 lint: lint-php lint-js
 

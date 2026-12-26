@@ -1,0 +1,189 @@
+import { test, expect } from '@playwright/test';
+
+const OCS_USER = process.env.FLOORPLAN_OCS_USER || 'admin';
+const OCS_PASS = process.env.FLOORPLAN_OCS_PASS || 'admin';
+
+async function loginToOcs(page) {
+  await page.goto('index.php');
+
+  const loginInput = page.locator('input[name="LOGIN"]');
+  if (await loginInput.isVisible({ timeout: 3000 }).catch(() => false)) {
+    await loginInput.fill(OCS_USER);
+    await page.locator('input[name="PASSWD"]').fill(OCS_PASS);
+    await page.locator('input[name="Valid_CNX"], button[name="Valid_CNX"], input[type="submit"]').first().click();
+    await page.waitForLoadState('networkidle');
+  }
+}
+
+async function openFloorplanPage(page) {
+  // Navigate directly to the Floorplan extension route registered in OCS urls.xml
+  await page.goto('index.php?function=ms_floorplan');
+  await page.waitForSelector('#floorplan-root .fp-topbar');
+  await page.waitForSelector('#floorplan-container canvas');
+}
+
+test.describe('Floorplan OCS Inventory E2E', () => {
+  test('rejects unauthenticated AJAX access with HTTP 401', async ({ request }) => {
+    const res = await request.get('extensions/floorplan/ms_floorplan/ajax/get_map_tree.php');
+    expect(res.status()).toBe(401);
+    const body = await res.json();
+    expect(body.status).toBe('error');
+  });
+
+  test('loads Floorplan inside authenticated OCS session with zero runtime errors', async ({ page }) => {
+    await loginToOcs(page);
+
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await openFloorplanPage(page);
+
+    // Wait for initial map tree and room to load into breadcrumb
+    await expect(page.locator('#breadcrumb')).toContainText('›');
+
+    // Konva canvas must have real dimensions
+    const box = await page.locator('#floorplan-container canvas').first().boundingBox();
+    expect(box).not.toBeNull();
+    expect(box.width).toBeGreaterThan(200);
+    expect(box.height).toBeGreaterThan(200);
+
+    // View filters dropdown works
+    await page.locator('#btn-view-filters').click();
+    await expect(page.locator('#view-filters-dropdown')).toBeVisible();
+    await page.locator('#filter-hostname').check();
+    await expect(page.locator('#filter-hostname')).toBeChecked();
+    await page.locator('#btn-clear-filters').click();
+    await expect(page.locator('#filter-hostname')).not.toBeChecked();
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('global search finds rooms and hosts and switches maps cleanly', async ({ page }) => {
+    await loginToOcs(page);
+
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await openFloorplanPage(page);
+    await expect(page.locator('#breadcrumb')).toContainText('›');
+
+    await page.locator('#search-input').fill('Lobby');
+    await page.locator('#search-btn').click();
+    await expect(page.locator('#search-results')).toHaveClass(/visible/);
+    await expect(page.locator('.fp-search-results__item').first()).toBeVisible();
+
+    await page.locator('.fp-search-results__item').first().click();
+    await expect(page.locator('#search-results')).not.toHaveClass(/visible/);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('full CAD Edit -> Draw Floor -> Unsaved Badge -> Save -> Reload persistence + revision audit', async ({
+    page,
+  }) => {
+    await loginToOcs(page);
+
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await openFloorplanPage(page);
+    await expect(page.locator('#breadcrumb')).toContainText('›');
+
+    // Create a temporary test room via authenticated API inside browser context
+    const roomName = `E2E Smoke Room ${Date.now()}`;
+    const created = await page.evaluate(async (name) => {
+      const treeRes = await fetch('extensions/floorplan/ms_floorplan/ajax/get_map_tree.php');
+      const tree = await treeRes.json();
+      const building = tree.locations.find((l) => l.type === 'building');
+      const floor = building.children.find((l) => l.type === 'floor');
+
+      const res = await fetch('extensions/floorplan/ms_floorplan/ajax/create_map.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          building_id: building.id,
+          floor_id: floor.id,
+          room_name: name,
+          width: 1200,
+          height: 800,
+        }),
+      });
+      return { status: res.status, body: await res.json(), floorName: floor.name, buildingName: building.name };
+    }, roomName);
+
+    expect(created.status).toBe(201);
+    const roomId = created.body.room_id;
+    expect(roomId).toBeGreaterThan(0);
+
+    try {
+      // Open Map Navigator, select the floor and open our newly created E2E room
+      await page.locator('#breadcrumb a[data-nav="root"]').click();
+      await expect(page.locator('#map-navigator-modal')).toHaveClass(/visible/);
+
+      // Reload navigator tree if cached by searching for our E2E room via topbar search
+      await page.locator('#map-navigator-modal .fp-navigator__close').click();
+      await page.locator('#search-input').fill(roomName);
+      await page.locator('#search-btn').click();
+      await page.locator('.fp-search-results__item', { hasText: roomName }).first().click();
+      await expect(page.locator('#breadcrumb')).toContainText(roomName);
+
+      // Enter Edit Mode
+      await page.locator('#btn-edit-mode').click();
+      await expect(page.locator('#main-layout')).toHaveClass(/is-editing/);
+      await expect(page.locator('#unsaved-indicator')).toBeHidden();
+
+      // Draw a Floor Zone on the canvas
+      await page.locator('.fp-tool-btn[data-tool="floor"]').click();
+      const canvasBox = await page.locator('#floorplan-container canvas').first().boundingBox();
+      const startX = canvasBox.x + canvasBox.width * 0.35;
+      const startY = canvasBox.y + canvasBox.height * 0.35;
+      await page.mouse.move(startX, startY);
+      await page.mouse.down();
+      await page.mouse.move(startX + 160, startY + 120, { steps: 6 });
+      await page.mouse.up();
+
+      // Unsaved indicator must appear immediately after mutation
+      await expect(page.locator('#unsaved-indicator')).toBeVisible();
+
+      // Save via Ctrl+S and wait for save_room.php response
+      const savePromise = page.waitForResponse(
+        (res) => res.url().includes('save_room.php') && res.request().method() === 'POST'
+      );
+      await page.keyboard.press('Control+s');
+      const saveResp = await savePromise;
+      expect(saveResp.status()).toBe(200);
+      const saveJson = await saveResp.json();
+      expect(saveJson.status).toBe('success');
+      expect(saveJson.revision_id).toBeGreaterThan(0);
+
+      // Verify persistence in DB after reload
+      await page.reload();
+      await page.waitForSelector('#floorplan-container canvas');
+
+      const persisted = await page.evaluate(async (id) => {
+        const [roomRes, revRes] = await Promise.all([
+          fetch(`extensions/floorplan/ms_floorplan/ajax/get_room.php?id=${id}`),
+          fetch(`extensions/floorplan/ms_floorplan/ajax/get_revisions.php?room_id=${id}`),
+        ]);
+        return {
+          room: await roomRes.json(),
+          revisions: await revRes.json(),
+        };
+      }, roomId);
+
+      expect(persisted.room.architecture.floor_zones.length).toBeGreaterThanOrEqual(1);
+      expect(persisted.revisions.status).toBe('success');
+      expect(persisted.revisions.data.length).toBeGreaterThanOrEqual(1);
+      expect(persisted.revisions.data[0].user_id).toBe(OCS_USER);
+      expect(pageErrors).toEqual([]);
+    } finally {
+      // Clean up temporary E2E room so live dev DB stays spotless
+      await page.evaluate(async (id) => {
+        await fetch('extensions/floorplan/ms_floorplan/ajax/manage_tree.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete', type: 'room', id }),
+        });
+      }, roomId);
+    }
+  });
+});

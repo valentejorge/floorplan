@@ -58,6 +58,7 @@ export const APP_SHELL_HTML = `
           <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.5 3.5L16.5 5.5L5.5 16.5L3.5 16.5L3.5 14.5L14.5 3.5Z"/></svg>
           Edit Map
         </button>
+        <span id="unsaved-indicator" style="display:none;font-size:11px;font-weight:600;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;padding:3px 8px;border-radius:999px;">Unsaved</span>
         <button id="btn-cancel-edit" class="fp-btn-ghost" style="display:none;">
           <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
           Cancel

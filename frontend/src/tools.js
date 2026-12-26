@@ -3,10 +3,11 @@
  */
 import { emit } from './event-bus.js';
 import { mapStore, EVENTS } from './state/map-store.js';
-import { getStage, getLayerFurniture, getTransformer } from './engine.js';
+import { getStage, getLayerFurniture, getTransformer, GRID_SIZE } from './engine.js';
 import { buildFurnitureNode } from './furniture.js';
 import { commitHistory, undo, redo } from './history.js';
 import { refreshExplorer, selectNodeById, clearSelection } from './explorer.js';
+import { computeNudgeDelta, buildDuplicatePayload } from './tools/geometry.js';
 import {
   alignSelectedNodes,
   handleSelectDown,
@@ -139,10 +140,47 @@ export function bindToolsToStage() {
     const isCmd = e.ctrlKey || e.metaKey;
     if (isCmd) {
       const key = e.key.toLowerCase();
+      if (key === 's') {
+        e.preventDefault();
+        document.getElementById('btn-save-edit')?.click();
+        return;
+      }
       if (key === 'z') {
         if (e.shiftKey) redo();
         else undo();
         refreshExplorer();
+        e.preventDefault();
+        return;
+      }
+      if (key === 'd') {
+        const selected = getTransformer().nodes();
+        if (selected.length > 0) {
+          const newNodes = [];
+          selected.forEach((node, index) => {
+            const raw = node.getAttr('assetData') || node.getAttr('entityData') || {};
+            const data = buildDuplicatePayload(
+              { ...raw, x: node.x(), y: node.y(), type: node.getAttr('entityType') || raw.type },
+              `dup-${Date.now()}-${index}`,
+              GRID_SIZE
+            );
+            if (data.type || data.layer === 'furniture') {
+              const dup = buildFurnitureNode(data);
+              if (dup) {
+                dup.draggable(true);
+                getLayerFurniture().add(dup);
+                newNodes.push(dup);
+              }
+            }
+          });
+          if (newNodes.length > 0) {
+            getLayerFurniture().getLayer().batchDraw();
+            const tr = getTransformer();
+            tr.nodes(newNodes);
+            tr.getLayer().batchDraw();
+            refreshExplorer();
+            commitHistory();
+          }
+        }
         e.preventDefault();
         return;
       }
@@ -151,6 +189,8 @@ export function bindToolsToStage() {
           .nodes()
           .map((node) => {
             const data = JSON.parse(JSON.stringify(node.getAttr('assetData') || node.getAttr('entityData') || {}));
+            data.x = node.x();
+            data.y = node.y();
             data.type = node.getAttr('entityType') || data.type;
             return data;
           });
@@ -161,15 +201,11 @@ export function bindToolsToStage() {
         clearSelection();
         const newNodes = [];
         clipboard.forEach((data, index) => {
-          const newData = {
-            ...data,
-            id: 'copy-' + Date.now() + '-' + index,
-            x: (data.x || data.pos_x || 0) + 20,
-            y: (data.y || data.pos_y || 0) + 20,
-          };
+          const newData = buildDuplicatePayload(data, 'copy-' + Date.now() + '-' + index, GRID_SIZE);
           if (newData.type || newData.layer === 'furniture') {
             const node = buildFurnitureNode(newData);
             if (node) {
+              node.draggable(true);
               getLayerFurniture().add(node);
               newNodes.push(node);
             }
@@ -196,6 +232,22 @@ export function bindToolsToStage() {
         e.preventDefault();
         return;
       }
+    }
+
+    const nudge = computeNudgeDelta(e.key, e.shiftKey, GRID_SIZE);
+    if (nudge) {
+      const nodes = getTransformer().nodes();
+      if (nodes.length > 0) {
+        e.preventDefault();
+        nodes.forEach((n) => {
+          n.x(n.x() + nudge.dx);
+          n.y(n.y() + nudge.dy);
+        });
+        nodes[0].getLayer()?.batchDraw();
+        getTransformer().getLayer()?.batchDraw();
+        commitHistory();
+      }
+      return;
     }
 
     if (e.key === 'Delete' || e.key === 'Backspace') {

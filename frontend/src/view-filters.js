@@ -31,7 +31,8 @@ export function bindViewFilters() {
   btn?.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!dropdown) return;
-    dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+    const isHidden = window.getComputedStyle(dropdown).display === 'none';
+    dropdown.style.display = isHidden ? 'block' : 'none';
   });
 
   const btnClear = document.getElementById('btn-clear-filters');
