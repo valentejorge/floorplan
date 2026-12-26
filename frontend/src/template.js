@@ -1,0 +1,482 @@
+/**
+ * template.js — Single Source of Truth for the Floorplan UI shell.
+ *
+ * Mounted into `#floorplan-root` both in Vite standalone dev mode (`index.html`)
+ * and inside OCS Inventory (`ms_floorplan.php`), eliminating HTML duplication.
+ */
+
+export const APP_SHELL_HTML = `
+    <!-- ── Topbar ──────────────────────────────────────────────── -->
+    <header class="fp-topbar">
+      <div class="fp-topbar__brand fp-flex fp-items-center">
+        <svg class="fp-icon-sm" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="1" y="1" width="16" height="16" rx="2"/>
+          <line x1="1" y1="9" x2="17" y2="9"/>
+          <line x1="9" y1="1" x2="9" y2="17"/>
+        </svg>
+        floorplan
+      </div>
+
+      <div class="fp-topbar__search fp-flex fp-justify-center">
+        <div class="fp-search-wrapper">
+          <input id="search-input" class="fp-topbar__input" type="text" placeholder="Search hostname, IP, MAC, maps…" autocomplete="off" />
+          <button id="search-btn" class="fp-btn-primary">Search</button>
+          <div id="search-results" class="fp-search-results"></div>
+        </div>
+      </div>
+
+      <div class="fp-flex fp-items-center fp-gap-2">
+        <!-- View Filters Dropdown -->
+        <div class="fp-dropdown">
+          <button id="btn-view-filters" class="fp-btn-secondary">
+            <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3C4.5 3 1.5 10 1.5 10C1.5 10 4.5 17 10 17C15.5 17 18.5 10 18.5 10C18.5 10 15.5 3 10 3Z"/><circle cx="10" cy="10" r="3"/></svg>
+            View
+          </button>
+
+          <div id="view-filters-dropdown" class="fp-dropdown__panel">
+            <div class="fp-flex fp-items-center fp-justify-between fp-mb-8">
+              <div class="fp-text-label">Map Labels</div>
+              <button id="btn-clear-filters" class="fp-btn-clear">Clear</button>
+            </div>
+
+            <label class="fp-filter-label">
+              <input type="checkbox" id="filter-hostname"> Hostname
+            </label>
+            <label class="fp-filter-label">
+              <input type="checkbox" id="filter-ip"> IP Address
+            </label>
+            <label class="fp-filter-label">
+              <input type="checkbox" id="filter-mac"> MAC Address
+            </label>
+            <label class="fp-filter-label">
+              <input type="checkbox" id="filter-user"> User
+            </label>
+          </div>
+        </div>
+
+        <button id="btn-edit-mode" class="fp-btn-primary">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.5 3.5L16.5 5.5L5.5 16.5L3.5 16.5L3.5 14.5L14.5 3.5Z"/></svg>
+          Edit Map
+        </button>
+        <button id="btn-cancel-edit" class="fp-btn-ghost" style="display:none;">
+          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+          Cancel
+        </button>
+        <button id="btn-save-edit" class="fp-btn-primary" style="display:none;">
+          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+          Save
+        </button>
+      </div>
+    </header>
+
+    <!-- ── Main Layout ──────────────────────────────────────────── -->
+    <div class="fp-layout" id="main-layout">
+
+      <!-- Canvas Area -->
+      <div class="fp-canvas-area" id="canvas-area">
+        <div class="fp-grid-layer" id="grid-layer"></div>
+        <div id="floorplan-container"></div>
+
+        <!-- Empty State Overlay -->
+        <div id="empty-state-overlay" class="fp-modal-overlay" style="display:none; pointer-events:none; z-index:40;">
+          <div class="fp-modal-card">
+            <svg class="fp-empty-icon" viewBox="0 0 24 24" width="64" height="64" stroke="var(--fp-primary)" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+              <line x1="9" y1="3" x2="9" y2="18"></line>
+              <line x1="15" y1="6" x2="15" y2="21"></line>
+            </svg>
+            <h2 class="fp-text-h2">No Map Loaded</h2>
+            <p class="fp-text-muted fp-mb-24" style="max-width:300px;">Click on <strong>All Maps</strong> in the top-left corner to navigate to an existing room or create a new one.</p>
+            <button id="btn-empty-open-nav" class="fp-btn-primary fp-flex fp-justify-center fp-full-w" style="pointer-events:auto; padding:10px;">Open Map Navigator</button>
+          </div>
+        </div>
+
+        <!-- Interactive Breadcrumb Overlay -->
+        <nav id="breadcrumb" class="fp-canvas-breadcrumb"><a href="#" id="breadcrumb-all-maps" title="Open Navigator">🗺️ All Maps</a></nav>
+
+        <!-- Top Horizontal Toolbar (Hidden initially in view mode) -->
+        <div class="fp-toolbar" id="toolbar-panel">
+          <button class="fp-tool-btn active" data-tool="select" data-tooltip="Select / Transform">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 2 L4 16 L8 12 L12 18 L14 17 L10 11 L15 10 Z"/>
+            </svg>
+          </button>
+
+          <div class="fp-toolbar__sep"></div>
+
+          <button class="fp-tool-btn" data-tool="floor" data-tooltip="Draw Floor Zone">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+              <rect x="2" y="2" width="16" height="16" rx="1" stroke-dasharray="3 2"/>
+            </svg>
+          </button>
+
+          <button class="fp-tool-btn" data-tool="wall" data-tooltip="Draw Wall">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <path d="M3 17 L10 4 L17 17"/>
+            </svg>
+          </button>
+
+          <div class="fp-toolbar__sep"></div>
+
+          <button class="fp-tool-btn" data-tool="furniture" data-tooltip="Furniture Catalog">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="8" width="14" height="8" rx="1"/>
+              <rect x="5" y="4" width="10" height="4" rx="1"/>
+              <line x1="5" y1="16" x2="5" y2="19"/>
+              <line x1="15" y1="16" x2="15" y2="19"/>
+            </svg>
+          </button>
+
+          <button class="fp-tool-btn" data-tool="assets" data-tooltip="IT Assets">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="2" width="14" height="16" rx="2"/>
+              <rect x="5" y="4" width="10" height="4" rx="1"/>
+              <circle cx="13" cy="6" r="1.2" fill="currentColor"/>
+              <rect x="5" y="10" width="10" height="4" rx="1"/>
+              <circle cx="13" cy="12" r="1.2" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="fp-camera-controls">
+          <button id="btn-zoom-in" title="Zoom In">+</button>
+          <button id="btn-zoom-out" title="Zoom Out">−</button>
+          <button id="btn-zoom-reset" class="text-btn" title="100%">100%</button>
+          <button id="btn-zoom-fit" class="text-btn" title="Fit">Fit</button>
+        </div>
+      </div>
+
+      <!-- Single Right Inspector Dock (.fp-explorer) -->
+      <aside class="fp-explorer" id="explorer-panel">
+
+        <!-- ── IT Assets Catalog Panel ──────────────────────────────── -->
+        <div id="assets-catalog-panel" class="fp-overlay-panel" style="display:none;">
+          <div class="fp-panel-header fp-explorer__header">
+            <h3 class="fp-panel-title">Unmapped Assets</h3>
+            <button id="btn-close-assets" class="fp-panel-close">&times;</button>
+          </div>
+          <div class="fp-search-bar">
+            <input type="text" id="assets-catalog-search" placeholder="Filter assets..." class="fp-input-search">
+          </div>
+          <div id="assets-catalog-body" class="fp-picker-body">
+            <div class="fp-nav-empty">Loading...</div>
+          </div>
+        </div>
+
+        <!-- ── Furniture Catalog Panel ──────────────────────────────── -->
+        <div id="furniture-catalog-panel" class="fp-overlay-panel" style="display:none;">
+          <div class="fp-panel-header fp-explorer__header">
+            <h3 class="fp-panel-title">Furniture Catalog</h3>
+            <button id="btn-close-furniture" class="fp-panel-close">&times;</button>
+          </div>
+          <div id="furniture-catalog-body" class="fp-catalog-body"></div>
+        </div>
+
+        <!-- ── Floor Color Panel ────────────────────────────────────── -->
+        <div id="floor-catalog-panel" class="fp-overlay-panel" style="display:none;">
+          <div class="fp-panel-header fp-explorer__header">
+            <h3 class="fp-panel-title">Floor Styles</h3>
+            <button id="btn-close-floor" class="fp-panel-close">&times;</button>
+          </div>
+          <div id="floor-color-picker" class="fp-picker-body">
+            <div class="fp-floor-option active" data-color="#9ab8a0">
+              <div class="fp-floor-swatch" style="background:#9ab8a0;"></div>
+              <span class="fp-picker-label">Carpet Green</span>
+            </div>
+            <div class="fp-floor-option" data-color="#d4cfc4">
+              <div class="fp-floor-swatch" style="background:#d4cfc4;"></div>
+              <span class="fp-picker-label">Tile Beige</span>
+            </div>
+            <div class="fp-floor-option" data-color="#8fa8c8">
+              <div class="fp-floor-swatch" style="background:#8fa8c8;"></div>
+              <span class="fp-picker-label">Corporate Blue</span>
+            </div>
+            <div class="fp-floor-option" data-color="#c4b896">
+              <div class="fp-floor-swatch" style="background:#c4b896;"></div>
+              <span class="fp-picker-label">Wood Floor</span>
+            </div>
+            <div class="fp-floor-option" data-color="#bbb">
+              <div class="fp-floor-swatch" style="background:#bbb;"></div>
+              <span class="fp-picker-label">Concrete</span>
+            </div>
+            <div class="fp-floor-option" data-color="#e8e0d0">
+              <div class="fp-floor-swatch" style="background:#e8e0d0;"></div>
+              <span class="fp-picker-label">White Tile</span>
+            </div>
+            <div class="fp-floor-option" data-color="#7a9a8a">
+              <div class="fp-floor-swatch" style="background:#7a9a8a;"></div>
+              <span class="fp-picker-label">Dark Carpet</span>
+            </div>
+            <div class="fp-floor-option" data-color="#dbb8a0">
+              <div class="fp-floor-swatch" style="background:#dbb8a0;"></div>
+              <span class="fp-picker-label">Terracotta</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Wall Type Panel ──────────────────────────────────────── -->
+        <div id="wall-catalog-panel" class="fp-overlay-panel" style="display:none;">
+          <div class="fp-panel-header fp-explorer__header">
+            <h3 class="fp-panel-title">Wall Styles</h3>
+            <button id="btn-close-wall" class="fp-panel-close">&times;</button>
+          </div>
+          <div id="wall-type-picker" class="fp-picker-body">
+            <div class="fp-wall-option active" data-type="exterior">
+              <div class="fp-wall-preview fp-wall-preview--exterior"></div>
+              <span class="fp-picker-label">Exterior Wall</span>
+            </div>
+            <div class="fp-wall-option" data-type="interior">
+              <div class="fp-wall-preview fp-wall-preview--interior"></div>
+              <span class="fp-picker-label">Interior Partition</span>
+            </div>
+            <div class="fp-wall-option" data-type="glass">
+              <div class="fp-wall-preview fp-wall-preview--glass"></div>
+              <span class="fp-picker-label">Glass Wall</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Main Explorer Header -->
+        <div class="fp-panel-header fp-explorer__header" id="explorer-main-header">
+          <h3 class="fp-panel-title" id="right-panel-title">Hosts</h3>
+        </div>
+
+        <!-- View Mode: IT Hosts List -->
+        <div id="explorer-body" class="fp-explorer__body">
+          <div class="fp-nav-empty">Loading IT Assets...</div>
+        </div>
+
+        <!-- Edit Mode Default: Layers Tree -->
+        <div id="layers-body" class="fp-explorer__body" style="display: none;">
+          <div class="fp-nav-empty">No Layers</div>
+        </div>
+
+        <!-- Dynamic Details / Inspector Panel -->
+        <div id="properties-panel" class="fp-properties fp-host-details is-hidden" style="display:none;">
+          <div class="fp-panel-header fp-explorer__header">
+            <h3 class="fp-panel-title" id="properties-title">Details</h3>
+          </div>
+          <div class="fp-prop-empty">No selection</div>
+        </div>
+
+        <!-- Asset Micro-Edit Panel -->
+        <div id="asset-edit-modal" class="fp-overlay-panel fp-asset-edit-panel" style="display:none;">
+          <div class="fp-panel-header fp-explorer__header">
+            <h3 class="fp-panel-title">Layout Configuration</h3>
+            <button id="asset-edit-close" class="fp-panel-close" title="Close Panel">&times;</button>
+          </div>
+          <div class="fp-picker-body">
+            <div class="fp-form-group">
+              <label class="fp-form-label">Table</label>
+              <select id="asset-edit-table" class="fp-select">
+                <option value="none">None</option>
+                <option value="desk_small">Small Desk</option>
+                <option value="desk_straight">Straight Desk</option>
+                <option value="desk_l">L-Desk</option>
+                <option value="desk_round">Round Table</option>
+                <option value="meeting_table">Meeting Table</option>
+                <option value="rack_cabinet">Server Rack</option>
+              </select>
+            </div>
+
+            <div class="fp-form-group">
+              <label class="fp-form-label">Device</label>
+              <select id="asset-edit-device" class="fp-select">
+                <option value="none">None</option>
+                <option value="desktop_single">Desktop (1 Monitor)</option>
+                <option value="desktop_dual">Desktop (2 Monitors)</option>
+                <option value="laptop">Laptop</option>
+                <option value="server_unit">Server 1U</option>
+                <option value="switch_unit">Switch</option>
+                <option value="printer_unit">Printer</option>
+                <option value="monitor_wall">Wall Monitor</option>
+                <option value="conference_phone">Conference Phone</option>
+              </select>
+            </div>
+
+            <div class="fp-form-group">
+              <label class="fp-form-label">Chair</label>
+              <select id="asset-edit-chair" class="fp-select">
+                <option value="none">None</option>
+                <option value="office_chair">Office Chair</option>
+                <option value="executive_chair">Executive Chair</option>
+                <option value="meeting_chairs_4">Meeting Chairs (x4)</option>
+                <option value="meeting_chairs_6">Meeting Chairs (x6)</option>
+              </select>
+            </div>
+
+            <div class="fp-form-group">
+              <label class="fp-form-label">Internal Rotation</label>
+              <select id="asset-edit-rotation" class="fp-select">
+                <option value="0">0º (Up)</option>
+                <option value="90">90º (Right)</option>
+                <option value="180">180º (Down)</option>
+                <option value="270">270º (Left)</option>
+              </select>
+            </div>
+
+            <div class="fp-form-group" style="margin-top: 12px; border-top: 1px solid var(--fp-border, #e2e8f0); padding-top: 12px;">
+              <label class="fp-form-label" style="display:flex; justify-content:space-between;">
+                <span>Assigned IT Assets</span>
+              </label>
+              <div id="asset-edit-assigned-list" style="display:flex; flex-direction:column; gap:6px; margin-bottom: 8px;"></div>
+              <div style="display:flex; gap:4px; margin-top:8px;">
+                <button id="asset-edit-assign-btn" class="fp-btn fp-btn--outline" style="width:100%; justify-content:center;">
+                  + Assign Asset
+                </button>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:8px; margin-top:20px; margin-bottom:12px;">
+              <button class="fp-btn fp-btn--outline" id="asset-edit-cancel" style="flex:1;">Cancel</button>
+              <button class="fp-btn fp-btn--primary" id="asset-edit-save" style="flex:1;">Save</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ── Map Navigator Modal ──────────────────────────────────── -->
+    <div id="map-navigator-modal" class="fp-modal">
+      <div class="fp-modal__content fp-navigator">
+        <div class="fp-navigator__header">
+          <button class="fp-navigator__close" style="margin-right:12px; display:flex; align-items:center; justify-content:center; padding:4px;" title="Back">
+            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          </button>
+          <div class="fp-navigator__title">Map Navigator</div>
+          <div style="flex:1;"></div>
+          <div style="position:relative; display:flex; align-items:center;">
+            <div id="nav-default-actions" style="display:flex; transition: opacity 0.2s ease-in-out; opacity: 1; pointer-events: auto;">
+              <button class="fp-btn fp-btn--primary" id="btn-edit-order" style="margin-left:8px;" title="Edit Map Order">
+                <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.5 3.5L16.5 5.5L5.5 16.5L3.5 16.5L3.5 14.5L14.5 3.5Z"/></svg>
+                Edit Map
+              </button>
+              <button class="fp-btn fp-btn--primary" id="btn-new-map" style="margin-left:8px;" title="New Map">
+                <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                New Map
+              </button>
+            </div>
+            <div id="nav-edit-actions" style="position:absolute; right:0; display:flex; transition: opacity 0.2s ease-in-out; opacity: 0; pointer-events: none;">
+              <button class="fp-btn fp-btn--outline" id="btn-cancel-order" style="margin-left:8px;">Cancel</button>
+              <button class="fp-btn fp-btn--primary" id="btn-save-order" style="margin-left:8px;">Save</button>
+            </div>
+          </div>
+        </div>
+        <div class="fp-navigator__body">
+          <div class="fp-navigator__sidebar fp-nav-sidebar">
+            <div class="fp-nav-sidebar-search">
+              <input id="nav-sidebar-search" type="text" placeholder="Filter buildings..." class="fp-nav-search" />
+            </div>
+            <div id="navigator-sidebar" class="fp-nav-sidebar-list"></div>
+          </div>
+          <div class="fp-navigator__grid" id="navigator-grid">
+            <div class="fp-nav-empty">Select a floor on the left to view its rooms.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Create Map Modal ─────────────────────────────────────── -->
+    <div id="create-map-modal" class="fp-modal">
+      <div class="fp-modal__content" style="width:480px; max-width:90vw; border-radius:8px; overflow:hidden;">
+        <div class="fp-navigator__header">
+          <div class="fp-navigator__title">Create New Map</div>
+          <div style="flex:1;"></div>
+          <button id="create-map-close" class="fp-navigator__close">&times;</button>
+        </div>
+        <div style="padding:24px; background:#fff;">
+          <div class="fp-form-group" style="margin-bottom:16px;">
+            <label class="fp-form-label">Building</label>
+            <div class="fp-form-row">
+              <select id="create-map-building-sel" class="fp-select"><option value="">+ New</option></select>
+              <input type="text" id="create-map-building-txt" placeholder="Building name" class="fp-input">
+            </div>
+          </div>
+          <div class="fp-form-group" style="margin-bottom:16px;">
+            <label class="fp-form-label">Floor</label>
+            <div class="fp-form-row">
+              <select id="create-map-floor-sel" class="fp-select"><option value="">+ New</option></select>
+              <input type="text" id="create-map-floor-txt" placeholder="Floor name" class="fp-input">
+            </div>
+          </div>
+          <div class="fp-form-group" style="margin-bottom:16px;">
+            <label class="fp-form-label">Map / Room Name</label>
+            <input type="text" id="create-map-room-txt" placeholder="e.g. Open Office A" class="fp-input">
+          </div>
+          <div class="fp-form-row fp-mb-24">
+            <div class="fp-form-group" style="flex:1;">
+              <label class="fp-form-label">Width (px)</label>
+              <input type="number" id="create-map-w" value="1200" class="fp-input">
+            </div>
+            <div class="fp-form-group" style="flex:1;">
+              <label class="fp-form-label">Height (px)</label>
+              <input type="number" id="create-map-h" value="800" class="fp-input">
+            </div>
+          </div>
+          <div class="fp-form-row">
+            <button class="fp-btn fp-btn--outline" id="btn-cancel-create" style="flex:1;">Cancel</button>
+            <button class="fp-btn fp-btn--primary" id="btn-submit-create" style="flex:1;">Create</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Properties Modal ─────────────────────────────────────── -->
+    <div id="fp-properties-modal" class="fp-modal">
+      <div class="fp-modal__content" style="width: 360px; padding: 0; overflow: hidden; border-radius: 8px;">
+        <div class="fp-navigator__header">
+          <button class="fp-navigator__close" id="prop-close-header-btn" style="margin-right:12px; display:flex; align-items:center; justify-content:center; padding:4px;" title="Back">
+            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          </button>
+          <div class="fp-navigator__title">Edit Properties</div>
+          <div style="flex:1;"></div>
+        </div>
+        <div style="padding: 24px;">
+          <div class="fp-form-group" style="margin-bottom: 16px;">
+            <label class="fp-form-label">Name</label>
+            <input type="text" id="prop-name-input" class="fp-input">
+          </div>
+          <div class="fp-form-group" id="prop-parent-group" style="margin-bottom: 24px;">
+            <label class="fp-form-label">Parent</label>
+            <select id="prop-parent-select" class="fp-select"></select>
+          </div>
+          <div style="display:flex; gap:10px; margin-top:20px; justify-content:flex-end;">
+            <button class="fp-btn fp-btn--outline" id="btn-cancel-prop">Cancel</button>
+            <button class="fp-btn fp-btn--primary" id="btn-save-prop">Save</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Confirm Modal ────────────────────────────────────────── -->
+    <div id="confirm-modal" class="fp-modal">
+      <div class="fp-modal__content fp-confirm-dialog">
+        <div class="fp-confirm-dialog__icon">⚠️</div>
+        <div class="fp-confirm-dialog__title">Warning!</div>
+        <div class="fp-confirm-dialog__message" id="confirm-modal-message">You are in edit mode. Do you want to discard your changes and continue?</div>
+        <div class="fp-confirm-dialog__actions">
+          <button class="fp-btn fp-btn--outline" id="confirm-modal-cancel">Cancel</button>
+          <button class="fp-btn fp-btn--primary" id="confirm-modal-ok">Continue</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Tooltip & Notification ───────────────────────────────── -->
+    <div id="asset-tooltip" class="fp-tooltip"></div>
+    <div id="notification" class="fp-notification"></div>
+`;
+
+/**
+ * Mounts the unified Floorplan UI shell into `#floorplan-root` (or `document.body`
+ * as fallback). Idempotent: does nothing if already mounted.
+ *
+ * @param {HTMLElement|null} [container]
+ * @returns {HTMLElement}
+ */
+export function mountAppShell(container = document.getElementById('floorplan-root')) {
+  const target = container || document.body;
+  if (!target.querySelector('.fp-topbar')) {
+    target.innerHTML = APP_SHELL_HTML;
+  }
+  return target;
+}

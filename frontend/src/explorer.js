@@ -4,6 +4,7 @@
  * Syncs a categorized list of all Canvas entities with the Konva stage.
  * Supports visibility toggle, deletion, and select-sync.
  */
+import Konva from 'konva';
 import {
   getLayerFloor, getLayerArchitecture, getLayerFurniture,
   getTransformer,
@@ -99,7 +100,6 @@ export function refreshExplorer() {
   const isEditMode = document.getElementById('main-layout')?.classList.contains('is-editing');
   
   // ALWAYS render mapped IT Assets in explorer-body
-  const { getLayerFurniture } = require('./engine.js');
   const furnitureLayer = getLayerFurniture();
   if (furnitureLayer) {
     const mappedAssets = [];

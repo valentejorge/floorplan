@@ -3,6 +3,7 @@
  */
 import './style.css';
 
+import { mountAppShell } from './template.js';
 import { api } from './api.js';
 import { initEngine, zoomIn, zoomOut, zoomFit } from './engine.js';
 import { loadMapData } from './renderer.js';
@@ -16,7 +17,7 @@ import { bindToolbar, bindLegacyFurnitureModal } from './toolbar.js';
 import { bindSearch } from './search.js';
 import { bindModeToggle } from './edit-mode.js';
 import { populateFurnitureCatalog } from './furniture-catalog.js';
-import { bindMapNavigator, updateBreadcrumb, getMapTree, setMapTree } from './map-navigator.js';
+import { bindMapNavigator, openMapNavigator, updateBreadcrumb, getMapTree, setMapTree } from './map-navigator.js';
 import { bindCreateMap } from './create-map.js';
 import { notify } from './notify.js';
 
@@ -28,6 +29,14 @@ function bindCameraControls() {
 }
 
 async function init() {
+  mountAppShell();
+
+  document.getElementById('btn-empty-open-nav')?.addEventListener('click', () => openMapNavigator());
+  document.getElementById('breadcrumb-all-maps')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    openMapNavigator();
+  });
+
   // Remove preload class to enable CSS transitions
   setTimeout(() => document.body.classList.remove('preload'), 50);
 

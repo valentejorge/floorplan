@@ -39,6 +39,7 @@ yarn-debug.log*
 yarn-error.log*
 
 # ---------- Testes / Cobertura ----------
+.phpunit.cache/
 .phpunit.result.cache
 coverage/
 .nyc_output/

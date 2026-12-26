@@ -1,0 +1,119 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { mountAppShell } from '../src/template.js';
+
+const REQUIRED_IDS = [
+  'search-input',
+  'search-btn',
+  'search-results',
+  'btn-view-filters',
+  'view-filters-dropdown',
+  'btn-clear-filters',
+  'filter-hostname',
+  'filter-ip',
+  'filter-mac',
+  'filter-user',
+  'btn-edit-mode',
+  'btn-cancel-edit',
+  'btn-save-edit',
+  'main-layout',
+  'canvas-area',
+  'grid-layer',
+  'floorplan-container',
+  'empty-state-overlay',
+  'btn-empty-open-nav',
+  'breadcrumb',
+  'breadcrumb-all-maps',
+  'toolbar-panel',
+  'btn-zoom-in',
+  'btn-zoom-out',
+  'btn-zoom-reset',
+  'btn-zoom-fit',
+  'explorer-panel',
+  'assets-catalog-panel',
+  'assets-catalog-search',
+  'assets-catalog-body',
+  'btn-close-assets',
+  'furniture-catalog-panel',
+  'furniture-catalog-body',
+  'btn-close-furniture',
+  'floor-catalog-panel',
+  'floor-color-picker',
+  'btn-close-floor',
+  'wall-catalog-panel',
+  'wall-type-picker',
+  'btn-close-wall',
+  'right-panel-title',
+  'explorer-body',
+  'layers-body',
+  'properties-panel',
+  'properties-title',
+  'asset-edit-modal',
+  'asset-edit-close',
+  'asset-edit-table',
+  'asset-edit-device',
+  'asset-edit-chair',
+  'asset-edit-rotation',
+  'asset-edit-assigned-list',
+  'asset-edit-assign-btn',
+  'asset-edit-cancel',
+  'asset-edit-save',
+  'map-navigator-modal',
+  'nav-default-actions',
+  'nav-edit-actions',
+  'btn-edit-order',
+  'btn-new-map',
+  'btn-cancel-order',
+  'btn-save-order',
+  'nav-sidebar-search',
+  'navigator-sidebar',
+  'navigator-grid',
+  'create-map-modal',
+  'create-map-close',
+  'create-map-building-sel',
+  'create-map-building-txt',
+  'create-map-floor-sel',
+  'create-map-floor-txt',
+  'create-map-room-txt',
+  'create-map-w',
+  'create-map-h',
+  'btn-cancel-create',
+  'btn-submit-create',
+  'fp-properties-modal',
+  'prop-close-header-btn',
+  'prop-name-input',
+  'prop-parent-group',
+  'prop-parent-select',
+  'btn-cancel-prop',
+  'btn-save-prop',
+  'confirm-modal',
+  'confirm-modal-message',
+  'confirm-modal-cancel',
+  'confirm-modal-ok',
+  'asset-tooltip',
+  'notification',
+];
+
+describe('mountAppShell', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="floorplan-root"></div>';
+  });
+
+  it('mounts every required UI element inside #floorplan-root', () => {
+    const root = document.getElementById('floorplan-root');
+    mountAppShell(root);
+
+    for (const id of REQUIRED_IDS) {
+      expect(document.getElementById(id), `Missing expected element #${id}`).not.toBeNull();
+    }
+  });
+
+  it('is idempotent when called multiple times', () => {
+    const root = document.getElementById('floorplan-root');
+    mountAppShell(root);
+    const firstTopbar = root.querySelector('.fp-topbar');
+
+    mountAppShell(root);
+    expect(root.querySelectorAll('.fp-topbar')).toHaveLength(1);
+    expect(root.querySelector('.fp-topbar')).toBe(firstTopbar);
+  });
+});

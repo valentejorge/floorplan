@@ -1,73 +1,74 @@
-# floorplan - Architecture and Guidelines
+# floorplan — Architecture and Guidelines
 
 ## 1. Overview
 
-OCS Inventory plugin that adds an interactive spatial visualization layer (floor plans) utilizing JSON data structures and HTML5 Canvas rendering.
+Native OCS Inventory 2.12+ extension that adds an interactive 2D spatial visualization and CAD editing layer (buildings, floors, rooms, furniture, and mapped IT assets) rendered with HTML5 Canvas (**Konva.js**).
 
-## Core Architecture Rules
+## 2. Core Architecture Rules
 
-1. **Language:** All code, user interface text, variables, comments, commit messages, and documentation MUST be written in English. This ensures future compatibility with OCS Inventory's multi-language translation dictionaries.
-2. **Frameworks:** Vanilla JS (Frontend) + PHP (Backend).
-3. **Canvas:** Fabric.js for rendering the 2D floorplan.
-4. **Integration:** Plugs directly into OCS Inventory as a standard extension.
+1. **Language:** All code, UI text, tests, comments, commit messages, and documentation MUST be written in English.
+2. **Stack:** Vanilla ES Modules + Vite + **Konva.js** (Frontend) and **PHP 8 + PDO/MySQL** (Backend).
+3. **Single Source of Truth:**
+   - The UI DOM shell lives exclusively in `frontend/src/template.js` and mounts into `#floorplan-root` in both standalone dev (`frontend/index.html`) and OCS (`dist/floorplan/ms_floorplan/ms_floorplan.php`).
+   - The canonical PHP backend lives in `dist/floorplan/` (bind-mounted directly into `ocsinventory-server`).
+4. **Native OCS Visual Identity:** The plugin inherits OCS Inventory typography, layout density, and Light/Dark theme compatibility without feeling like an external app.
+5. **Test-Driven Quality Gates:** All changes are validated via `make check` (`php -l`, ESLint, PHPUnit against isolated MySQL `ocsweb_test`, Vitest unit tests, and Vite production build).
 
-## 2. Visual Identity (Native OCS Integration)
+## 3. Repository Structure
 
-The plugin **MUST NOT** look like a third-party external application. It must behave and feel like a native OCS Inventory module.
-
-The GUI (modals, panels, and canvas) must use native OCS color palettes, fonts, and CSS classes (Bootstrap). The Canvas must inherit the user's active theme (supporting standard Light mode and adapting seamlessly if Dark mode is enabled in OCS), ensuring smooth adoption without visual friction.
-
-## 3. Development Methodology (Tactical Decoupling / F1 Method)
-
-We adopt a strict separation during development:
-
-*   **Track 1 (Frontend):** Isolated development using Vite. The OCS API is mocked via static JSON files in `public/` and a fetch wrapper intercepting local requests, enabling millisecond UI iteration without backend dependencies. Vite serves purely as a bundler to generate the final distribution asset.
-*   **Track 2 (Backend):** Test-Driven Development (TDD). All PHP and SQL logic must be validated by unit tests via PHPUnit, using an in-memory SQLite database to emulate MariaDB and native OCS tables before writing production queries.
-
-## 4. Plugin Directory Structure (OCS Standard)
-
-The final distribution package follows this structure:
-
-```
+```text
 /
-├── setup.php                   # Plugin registration, versioning, and menu injection
-├── install.sql                 # Table definitions (plugin_maps, plugin_map_assets, plugin_map_revisions)
-├── uninstall.sql               # Cleanup queries
-├── /require/MapEngine.php      # Business logic and PDO queries
-├── /ajax/                      # Internal API endpoints (get_map.php, batch_update_assets.php, etc.)
-├── /frontend/                  # Vite-powered frontend source
-│   ├── index.html              # Main HTML entrypoint (development / standalone)
-│   └── /src/                   # Modular ES source files
-│       ├── main.js             # Entrypoint orchestrator
-│       ├── event-bus.js        # Decoupled pub/sub event bus
-│       ├── map-navigator.js    # Canvas viewport, pan/zoom & Fabric.js interaction
-│       ├── furniture-catalog.js# Furniture catalog & drag-and-drop
-│       ├── edit-mode.js        # Canvas edit mode state management
-│       ├── view-filters.js     # Map layer visibility controls
-│       ├── toolbar.js          # Main toolbar UI logic
-│       ├── search.js           # Asset search & canvas focus
-│       ├── explorer.js         # Unified Explorer tree & inspector logic
-│       ├── create-map.js       # Map creation modal & wizard
-│       ├── modal.js            # Modal dialog utilities
-│       ├── notify.js           # Toast notifications
-│       └── api.js              # Intercepted fetch API wrapper
-└── /assets/
-    ├── /css/floorplan.css      # Custom styling complementing native OCS CSS
-    └── /js/map-bundle.js       # Compiled Vite bundle (Fabric.js)
+├── Makefile                        # Standard dev/test/lint/build entrypoints
+├── phpunit.xml                     # PHPUnit configuration
+├── tests/                          # Backend PHPUnit integration tests (uses ocsweb_test)
+│   ├── bootstrap.php
+│   └── MapEngineTest.php
+├── frontend/                       # Vite + Konva.js frontend source & Vitest suite
+│   ├── index.html                  # Minimal standalone entrypoint (#floorplan-root)
+│   ├── vite.config.js              # Compiles bundle into dist/floorplan/ms_floorplan/assets/
+│   ├── vitest.config.js            # Vitest + jsdom configuration
+│   ├── eslint.config.js            # ESLint flat config
+│   ├── src/
+│   │   ├── main.js                 # Application entrypoint
+│   │   ├── template.js             # Canonical UI shell HTML
+│   │   ├── event-bus.js            # Lightweight pub/sub event bus
+│   │   ├── engine.js               # Konva stage, layers, camera & zoom/pan
+│   │   ├── renderer.js             # Map/furniture/asset rendering
+│   │   ├── tools.js                # Interactive drawing & transform tools
+│   │   ├── explorer.js             # Right inspector dock (hosts, layers, properties)
+│   │   ├── map-navigator.js        # Building/floor/room navigator modal
+│   │   ├── edit-mode.js            # Edit/View mode lifecycle & save flow
+│   │   ├── history.js              # Undo/Redo state history
+│   │   ├── api.js                  # Environment-aware fetch wrapper
+│   │   └── ...
+│   └── tests/                      # Vitest frontend unit tests
+└── dist/floorplan/                 # Canonical OCS Inventory extension package (bind-mounted in Docker)
+    ├── infos.json
+    ├── hook.xml
+    ├── install.php
+    ├── uninstall.php
+    ├── setup.php
+    ├── language/
+    ├── require/
+    │   ├── db.php
+    │   └── MapEngine.php
+    └── ms_floorplan/
+        ├── ms_floorplan.php        # Minimal OCS page shell loading map-bundle.js & style.css
+        ├── ajax/                   # PHP JSON API endpoints
+        └── assets/                 # Compiled map-bundle.js & style.css
 ```
 
-## 5. Frontend Golden Rules (Fabric.js & Modular ES Architecture)
+## 4. Database Schema
 
-1. **Modular Architecture:** Keep modules focused and single-purpose. Communicate between UI components and canvas engines via the central `event-bus.js` (`eventBus.on()`, `eventBus.emit()`) rather than attaching transient state to global `window.*` variables.
-2. **Layer Isolation:** Maintain separate logical groups for static elements (walls/doors), inventory assets (PCs, printers), and interactive overlays.
-3. **Performance Target (60 FPS):** Visual updates occur in browser local memory instantaneously using Fabric.js.
-4. **Snap to Grid & Explicit Saving (Batch Save):** Drag-and-drop actions snap to a grid (e.g., 20px). To preserve inventory integrity and prevent accidental changes, there is NO autosave. The canvas features an "Edit Mode" enabling draggability. Position updates remain in local Canvas state until the user clicks "Save", triggering a single batch payload to the API.
-5. **Grouping & Object Positioning:** Nested elements (e.g., a PC on top of a desk) inherit relative positioning using native Fabric.js object grouping and hierarchy.
+Tables created by `dist/floorplan/install.php`:
+- `plugin_floorplan_locations`: Hierarchical tree (`building` -> `floor` -> `room`) with `parent_id` FK (`ON DELETE CASCADE`) and `sequence`.
+- `plugin_floorplan_rooms_data`: Per-room canvas dimensions, JSON `architecture_payload`, and base64 `thumbnail`.
+- `plugin_floorplan_assets`: Spatial placement (`pos_x`, `pos_y`, `rotation`) linking `room_id` to OCS `hardware.ID`.
 
-## 6. Auditing & Versioning (Time Travel)
+## 5. Development & Testing Workflow
 
-To maintain compliance and traceability across IT operations, the system preserves an immutable change history for floor plans.
-
-*   **Table `plugin_map_revisions`:** Defined in `install.sql`, containing `id` (PK), `map_id` (FK), `user_id` (VARCHAR, logged-in OCS user), `created_at` (DATETIME), and `map_snapshot` (JSON).
-*   **Snapshot Trigger:** Whenever the batch save endpoint commits asset changes, it captures the updated map state and creates a new entry in the revisions table.
-
+- **Backend tests (isolated `ocsweb_test` DB):** `make test-backend`
+- **Frontend unit tests (Vitest):** `make test-frontend`
+- **Linters (PHP + JS):** `make lint`
+- **Production bundle (live-mounted in Docker):** `make build`
+- **Full verification gate:** `make check`

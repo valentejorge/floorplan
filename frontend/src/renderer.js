@@ -174,14 +174,13 @@ export function loadMapData(data, isInitial = true) {
 export function renderAssetContent(group, asset, skinManager) {
   group.destroyChildren();
 
-  let tw = 40, th = 40; // Default bounding box for labels
+  let th = 40; // Default bounding box height for labels
 
   if (asset.layout) {
     // Render Table Layer
     if (asset.layout.table && asset.layout.table !== 'none') {
       const imgData = skinManager.getImage(asset.layout.table);
       if (imgData) {
-        tw = Math.max(tw, imgData.width);
         th = Math.max(th, imgData.height);
         const tableType = asset.layout.table || asset.type || 'desk_straight';
         const tableHeight = ASSET_HEIGHT_CM[tableType] ?? DEFAULT_HEIGHT_CM;

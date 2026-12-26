@@ -78,6 +78,8 @@ export async function loadRoomMap(roomId, roomName, buildingName, floorName) {
 };
 window.loadRoomMap = loadRoomMap;
 
+let renderNavigatorSidebar = () => {};
+
 // ════════════════════════════════════════════════════════════════════
 // Open Map Navigator
 // ════════════════════════════════════════════════════════════════════
@@ -395,7 +397,7 @@ export function bindMapNavigator() {
     else mapOrderUpdates.push({ type, id, sort_order: newOrder });
   }
 
-  const renderNavigatorSidebar = function(filter = '', preselectFid = null) {
+  renderNavigatorSidebar = function(filter = '', preselectFid = null) {
     if (!currentMapTree) return;
     let html = '';
     
@@ -556,7 +558,7 @@ export function bindMapNavigator() {
           const type = btn.dataset.type;
           const dir = btn.classList.contains('fp-btn-up') ? 'up' : 'down';
           const idx = parseInt(btn.dataset.idx);
-          let arr = [];
+          let arr;
           
           if (type === 'building') {
             arr = currentMapTree.buildings;

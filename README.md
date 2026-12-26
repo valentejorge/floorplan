@@ -1,63 +1,46 @@
 # floorplan — OCS Inventory Plugin
 
-Native plugin for OCS Inventory that adds an interactive spatial visualization layer (floor plans) to map and manage physical IT infrastructure using HTML5 Canvas (Konva.js).
+Native plugin for OCS Inventory 2.12+ that adds an interactive 2D floor plan viewer and CAD editor for physical IT infrastructure using HTML5 Canvas (**Konva.js**) and PHP/MySQL.
 
 ---
 
-## 🚀 How to Run
+## Development & Testing
 
-Following the **F1 Method (Tactical Decoupling)**, development is split into two independent tracks. **You do not need OCS Inventory or Docker running to develop**.
+All development tasks are exposed via the root [Makefile](file:///home/jorge/projects/floorplan/Makefile):
 
----
+```bash
+# Run PHPUnit integration tests (against isolated MySQL `ocsweb_test` DB)
+make test-backend
 
-### 🏎️ Track 1: Frontend (Vite + Konva.js)
+# Run frontend unit tests (Vitest + jsdom)
+make test-frontend
 
-UI iteration in milliseconds using Hot Module Replacement (HMR) and mock API responses via static JSON.
+# Run PHP syntax checks and ESLint
+make lint
 
-1. Navigate to the frontend directory:
-   ```bash
-   cd frontend
-   ```
+# Build production bundle into dist/floorplan/ms_floorplan/assets/
+make build
 
-2. Start the development server:
-   ```bash
-   npm run dev
-   ```
+# Run full verification gate (lint + tests + build)
+make check
+```
 
-3. Open the URL shown in your terminal (e.g., `http://localhost:5173`). Map and asset data will be loaded automatically from `public/ajax/get_map_1.json`.
+### Live OCS Docker Environment
 
----
+When running alongside `ocsinventory-docker-dev`:
+- `dist/floorplan` is bind-mounted directly into `ocsinventory-server` at `/usr/share/ocsinventory-reports/ocsreports/extensions/floorplan`.
+- Run `make build` and refresh `http://localhost/ocsreports` (or `http://127.0.0.1/ocsreports`) to see changes immediately.
+- Backend tests run exclusively against the isolated `ocsweb_test` database and refuse to connect to the live `ocsweb` database.
 
-### 🏎️ Track 2: Backend (TDD / PHPUnit)
-
-Business logic and database operations validated by unit tests using in-memory SQLite.
-
-1. Navigate to the backend directory:
-   ```bash
-   cd backend
-   ```
-
-2. Run the test suite:
-   ```bash
-   bash run-tests.sh
-   ```
-   > **Note:** The `run-tests.sh` script dynamically loads PHP SQLite modules in local environments without requiring global system installation. If `php-sqlite` is installed on your OS, you can run `php vendor/bin/phpunit` directly.
-
----
-
-### 📦 Building for Production (OCS)
-
-To compile the final frontend bundle for deployment within OCS Inventory:
+### Standalone Frontend Dev Server
 
 ```bash
 cd frontend
-npm run build
+npm run dev
 ```
-
-The output file will be generated at `backend/assets/js/map-bundle.js`.
 
 ---
 
-## 🛠️ Architecture
+## Architecture
 
-To understand the project patterns, database schemas, Time Travel auditing, and Konva.js guidelines, refer to the source of truth: [ARCHITECTURE.md](file:///home/jorge/projects/floorplan/ARCHITECTURE.md).
+See [ARCHITECTURE.md](file:///home/jorge/projects/floorplan/ARCHITECTURE.md) for architecture rules, directory layout, database schema, and testing standards.
