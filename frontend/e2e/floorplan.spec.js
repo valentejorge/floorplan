@@ -194,25 +194,34 @@ test.describe('Floorplan OCS Inventory E2E', () => {
       expect(persisted.revisions.data.length).toBeGreaterThanOrEqual(1);
       expect(persisted.revisions.data[0].user_id).toBe(OCS_USER);
 
-      // Re-open our E2E room and test the Time Travel History modal + Restore flow
+      // Re-open our E2E room and test the Time Travel Visual Diff panel + Restore flow
       await page.locator('#search-input').fill(roomName);
       await page.locator('#search-btn').click();
       await page.locator('.fp-search-results__item', { hasText: roomName }).first().click();
       await expect(page.locator('#breadcrumb')).toContainText(roomName);
 
       await page.locator('#btn-history').click();
-      await expect(page.locator('#history-modal')).toHaveClass(/visible/);
-      await expect(page.locator('#history-modal-body .fp-revision-row').first()).toBeVisible();
+      await expect(page.locator('#main-layout')).toHaveClass(/is-history/);
+      await expect(page.locator('#history-panel')).toBeVisible();
+      await expect(page.locator('#history-banner')).toBeVisible();
+      await expect(page.locator('#history-timeline-list .fp-timeline-item').first()).toBeVisible();
+      await expect(page.locator('#history-changelog-list .fp-change-item').first()).toBeVisible();
+
+      // Switch to Clean Preview and back to Diff Overlay cleanly
+      await page.locator('#history-mode-group [data-mode="preview"]').click();
+      await expect(page.locator('#history-mode-group [data-mode="preview"]')).toHaveClass(/is-active/);
+      await page.locator('#history-mode-group [data-mode="overlay"]').click();
 
       const restorePromise = page.waitForResponse(
         (res) => res.url().includes('restore_revision.php') && res.request().method() === 'POST'
       );
-      await page.locator('#history-modal-body .fp-btn-restore-rev').first().click();
-      await expect(page.locator('#history-modal-body .fp-btn-confirm-restore').first()).toBeVisible();
-      await page.locator('#history-modal-body .fp-btn-confirm-restore').first().click();
+      await page.locator('#btn-history-restore').click();
+      await expect(page.locator('#btn-history-confirm-restore')).toBeVisible();
+      await page.locator('#btn-history-confirm-restore').click();
       const restoreResp = await restorePromise;
       expect(restoreResp.status()).toBe(200);
-      await expect(page.locator('#history-modal')).not.toHaveClass(/visible/);
+      await expect(page.locator('#main-layout')).not.toHaveClass(/is-history/);
+      await expect(page.locator('#history-panel')).toBeHidden();
 
       expect(pageErrors).toEqual([]);
     } finally {

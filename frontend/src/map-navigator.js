@@ -56,6 +56,8 @@ export function updateBreadcrumb(building, floor, room) {
 
 export async function loadRoomMap(roomId, roomName, buildingName, floorName) {
   if (!(await checkEditMode())) return;
+  const { exitTimeTravel } = await import('./history-modal.js');
+  await exitTimeTravel(true);
 
   updateBreadcrumb(buildingName, floorName, roomName);
   const modal = document.getElementById('map-navigator-modal');

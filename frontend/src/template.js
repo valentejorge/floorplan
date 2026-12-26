@@ -179,6 +179,54 @@ export const APP_SHELL_HTML = `
         <!-- Interactive Breadcrumb Overlay -->
         <nav id="breadcrumb" class="fp-canvas-breadcrumb"><a href="#" id="breadcrumb-all-maps" class="fp-breadcrumb__root" title="Open Navigator"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg><span>All Maps</span></a></nav>
 
+        <!-- Time Travel Visual Diff Floating Banner -->
+        <div id="history-banner" class="fp-history-banner" style="display:none;" role="region" aria-label="Time travel revision controls">
+          <div class="fp-history-banner__meta">
+            <span class="fp-history-banner__pill">Time Travel</span>
+            <span id="history-banner-label" class="fp-history-banner__label">Loading…</span>
+          </div>
+
+          <div id="history-mode-group" class="fp-seg-group fp-history-banner__modes" role="group" aria-label="Diff view mode">
+            <button type="button" class="fp-seg-btn is-active" data-mode="overlay" aria-pressed="true">Diff Overlay</button>
+            <button type="button" class="fp-seg-btn" data-mode="split" aria-pressed="false">Before / After</button>
+            <button type="button" class="fp-seg-btn" data-mode="preview" aria-pressed="false">Clean Preview</button>
+          </div>
+
+          <div class="fp-history-banner__actions">
+            <div id="history-banner-restore-wrap" class="fp-history-banner__restore" data-state="idle">
+              <button type="button" id="btn-history-restore" class="fp-topbar__primary-btn fp-history-banner__btn">Restore</button>
+            </div>
+            <button type="button" id="btn-history-exit" class="fp-topbar__ghost-btn fp-history-banner__btn">Exit</button>
+          </div>
+        </div>
+
+        <!-- Before / After Draggable Split Curtain -->
+        <div id="history-split-overlay" class="fp-history-split" style="display:none; --split-pct: 50%;">
+          <div class="fp-history-split__before-wrap">
+            <img id="history-split-before-img" class="fp-history-split__before-img" alt="Previous revision snapshot" draggable="false" />
+          </div>
+          <span id="history-split-before-tag" class="fp-history-split__tag fp-history-split__tag--before">Before</span>
+          <span id="history-split-after-tag" class="fp-history-split__tag fp-history-split__tag--after">After</span>
+          <div class="fp-history-split__divider">
+            <button
+              type="button"
+              id="history-split-handle"
+              class="fp-history-split__handle"
+              role="slider"
+              aria-label="Drag to compare before and after revisions"
+              aria-valuemin="5"
+              aria-valuemax="95"
+              aria-valuenow="50"
+              title="Drag to compare Before / After"
+            >
+              <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="7 5 2 10 7 15"/>
+                <polyline points="13 5 18 10 13 15"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
         <!-- Top Horizontal Toolbar (Hidden initially in view mode) -->
         <div class="fp-toolbar" id="toolbar-panel">
           <button class="fp-tool-btn active" data-tool="select" data-tooltip="Select / Transform">
@@ -233,6 +281,20 @@ export const APP_SHELL_HTML = `
 
       <!-- Single Right Inspector Dock (.fp-explorer) -->
       <aside class="fp-explorer" id="explorer-panel">
+
+        <!-- ── Time Travel Revision History Panel ───────────────────── -->
+        <div id="history-panel" class="fp-overlay-panel fp-history-panel" style="display:none;">
+          <div class="fp-panel-header fp-explorer__header">
+            <h3 class="fp-panel-title">Version History</h3>
+            <button id="history-panel-close" type="button" class="fp-panel-close" title="Exit Time Travel">&times;</button>
+          </div>
+          <div class="fp-history-panel__section-label">Revisions</div>
+          <div id="history-timeline-list" class="fp-history-panel__timeline">
+            <div class="fp-nav-empty">No saved revisions yet.</div>
+          </div>
+          <div class="fp-history-panel__section-label">Changes in Revision</div>
+          <div id="history-changelog-list" class="fp-history-panel__changelog"></div>
+        </div>
 
         <!-- ── IT Assets Catalog Panel ──────────────────────────────── -->
         <div id="assets-catalog-panel" class="fp-overlay-panel" style="display:none;">
@@ -529,20 +591,6 @@ export const APP_SHELL_HTML = `
             <button class="fp-btn fp-btn--outline" id="btn-cancel-prop">Cancel</button>
             <button class="fp-btn fp-btn--primary" id="btn-save-prop">Save</button>
           </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- ── Revision History Modal (Time Travel) ─────────────────── -->
-    <div id="history-modal" class="fp-modal">
-      <div class="fp-modal__content" style="width: 520px; max-width: 92vw; padding: 0; overflow: hidden; border-radius: 8px;">
-        <div class="fp-navigator__header">
-          <div class="fp-navigator__title">Revision History</div>
-          <div style="flex:1;"></div>
-          <button id="history-modal-close" class="fp-navigator__close" title="Close">&times;</button>
-        </div>
-        <div id="history-modal-body" style="padding: 16px; max-height: 60vh; overflow-y: auto; background: #f8fafc;">
-          <div class="fp-nav-empty">No saved revisions yet.</div>
         </div>
       </div>
     </div>

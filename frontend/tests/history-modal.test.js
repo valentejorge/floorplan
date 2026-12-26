@@ -1,12 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { summarizeRevision, computeRevisionDiff, renderRevisionsList } from '../src/history-modal.js';
+import {
+  summarizeRevision,
+  computeRevisionDiff,
+  renderTimelineList,
+  renderChangelogList,
+} from '../src/history-modal.js';
+import { computeVisualDiff } from '../src/utils/revision-diff.js';
 
-describe('history-modal', () => {
-  let container;
+describe('history-modal (Time Travel)', () => {
+  let timeline;
+  let changelog;
 
   beforeEach(() => {
-    document.body.innerHTML = '<div id="history-modal-body"></div>';
-    container = document.getElementById('history-modal-body');
+    document.body.innerHTML = `
+      <div id="history-timeline-list"></div>
+      <div id="history-changelog-list"></div>
+    `;
+    timeline = document.getElementById('history-timeline-list');
+    changelog = document.getElementById('history-changelog-list');
   });
 
   it('summarizes architecture and asset counts safely', () => {
@@ -24,7 +35,7 @@ describe('history-modal', () => {
     expect(summarizeRevision({})).toEqual({ zones: 0, walls: 0, furniture: 0, assets: 0 });
   });
 
-  it('computes structural diff badges against the previous revision', () => {
+  it('computes structural diff counts against the previous revision', () => {
     const initial = {
       map_snapshot: {
         architecture: { floor_zones: [{}], walls: [{}, {}], furniture: [{}] },
@@ -39,63 +50,88 @@ describe('history-modal', () => {
     };
 
     expect(computeRevisionDiff(initial, null)).toEqual({ isInitial: true, items: [] });
-    expect(computeRevisionDiff(next, initial)).toEqual({
-      isInitial: false,
-      items: [
-        { key: 'walls', delta: -1, label: '-1 wall' },
-        { key: 'furniture', delta: 2, label: '+2 furniture' },
-        { key: 'assets', delta: 1, label: '+1 asset' },
-      ],
-    });
-    expect(computeRevisionDiff(initial, initial)).toEqual({ isInitial: false, items: [] });
+    expect(computeRevisionDiff(next, initial).items).toEqual([
+      { key: 'walls', delta: -1, label: '-1 wall' },
+      { key: 'furniture', delta: 2, label: '+2 furniture' },
+      { key: 'assets', delta: 1, label: '+1 asset' },
+    ]);
   });
 
-  it('renders escaped revision rows, diff badges, and requires two-step inline confirmation before restore', () => {
-    const onRestore = vi.fn();
-    renderRevisionsList(
-      container,
-      [
-        {
-          id: 10,
-          user_id: '<script>admin</script>',
-          created_at: '2026-12-26 02:30:00',
-          map_snapshot: { architecture: { walls: [{}, {}], floor_zones: [], furniture: [{}] }, assets: [] },
+  it('renders escaped timeline items with spatial diff badges and invokes onSelect', () => {
+    const onSelect = vi.fn();
+    const revisions = [
+      {
+        id: 10,
+        user_id: '<script>admin</script>',
+        created_at: '2026-12-26 02:30:00',
+        map_snapshot: {
+          architecture: {
+            walls: [
+              { id: 'w1', points: [0, 0, 100, 0] },
+              { id: 'w2', points: [100, 0, 100, 100] },
+            ],
+            floor_zones: [],
+            furniture: [{ id: 'f1', name: 'Desk 1', x: 200, y: 100 }],
+          },
         },
-        {
-          id: 9,
-          user_id: 'admin',
-          created_at: '2026-12-26 02:00:00',
-          map_snapshot: { architecture: { walls: [{}], floor_zones: [], furniture: [] }, assets: [] },
+      },
+      {
+        id: 9,
+        user_id: 'admin',
+        created_at: '2026-12-26 02:00:00',
+        map_snapshot: {
+          architecture: {
+            walls: [{ id: 'w1', points: [0, 0, 100, 0] }],
+            floor_zones: [],
+            furniture: [{ id: 'f1', name: 'Desk 1', x: 100, y: 100 }],
+          },
         },
-      ],
-      { onRestore }
-    );
+      },
+    ];
 
-    expect(container.querySelector('script')).toBeNull();
-    expect(container.textContent).toContain('Revision #10');
-    expect(container.textContent).toContain('<script>admin</script>');
-    expect(container.textContent).toContain('+1 wall');
-    expect(container.textContent).toContain('+1 furniture');
-    expect(container.textContent).toContain('Initial snapshot');
+    renderTimelineList(timeline, revisions, 10, { onSelect });
 
-    // Step 1: clicking Restore opens inline confirmation without calling onRestore yet
-    container.querySelector('.fp-btn-restore-rev').click();
-    expect(onRestore).not.toHaveBeenCalled();
+    expect(timeline.querySelector('script')).toBeNull();
+    expect(timeline.textContent).toContain('Rev #10');
+    expect(timeline.textContent).toContain('<script>admin</script>');
+    expect(timeline.textContent).toContain('+1');
+    expect(timeline.textContent).toContain('~1');
+    expect(timeline.textContent).toContain('Initial snapshot');
 
-    const cancelBtn = container.querySelector('.fp-btn-cancel-restore');
-    const confirmBtn = container.querySelector('.fp-btn-confirm-restore');
-    expect(cancelBtn).not.toBeNull();
-    expect(confirmBtn).not.toBeNull();
+    const items = timeline.querySelectorAll('.fp-timeline-item');
+    expect(items[0].classList.contains('is-selected')).toBe(true);
 
-    // Cancel returns row back to idle state
-    cancelBtn.click();
-    expect(container.querySelector('.fp-btn-confirm-restore')).toBeNull();
-    expect(onRestore).not.toHaveBeenCalled();
+    items[1].click();
+    expect(onSelect).toHaveBeenCalledWith(9);
+  });
 
-    // Step 2: confirm triggers restore callback with revision ID
-    container.querySelector('.fp-btn-restore-rev').click();
-    container.querySelector('.fp-btn-confirm-restore').click();
-    expect(onRestore).toHaveBeenCalledTimes(1);
-    expect(onRestore.mock.calls[0][0]).toBe(10);
+  it('renders clickable changelog items and invokes onFocusEntry with world center', () => {
+    const onFocusEntry = vi.fn();
+    const before = {
+      map_snapshot: {
+        architecture: {
+          furniture: [{ id: 'f1', x: 50, y: 50, assigned_hardware: [{ hardware_id: 1, hardware_name: 'PC-01' }] }],
+        },
+      },
+    };
+    const after = {
+      map_snapshot: {
+        architecture: {
+          furniture: [{ id: 'f1', x: 250, y: 120, assigned_hardware: [{ hardware_id: 1, hardware_name: 'PC-01' }] }],
+        },
+      },
+    };
+
+    const diff = computeVisualDiff(after, before);
+    renderChangelogList(changelog, diff, { onFocusEntry });
+
+    const btn = changelog.querySelector('.fp-change-item');
+    expect(btn).not.toBeNull();
+    expect(btn.textContent).toContain('PC-01');
+    expect(btn.textContent).toContain('Moved');
+
+    btn.click();
+    expect(onFocusEntry).toHaveBeenCalledTimes(1);
+    expect(onFocusEntry.mock.calls[0][0].center).toEqual({ x: 250, y: 120 });
   });
 });

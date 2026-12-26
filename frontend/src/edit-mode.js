@@ -86,6 +86,9 @@ export function bindModeToggle() {
 
   async function setMode(mode) {
     if (mode === 'edit') {
+      const { exitTimeTravel } = await import('./history-modal.js');
+      await exitTimeTravel();
+
       const { serializeMapState } = await import('./history.js');
       preEditState = serializeMapState();
 
