@@ -8,6 +8,7 @@ import { checkEditMode } from './edit-mode.js';
 import { emit, on } from './event-bus.js';
 import { mapStore, EVENTS } from './state/map-store.js';
 import { escapeHtml } from './utils/dom.js';
+import { persistActiveRoomId } from './utils/room-persistence.js';
 import { moveItemInArray, resolvePreselectedFloorId } from './navigator/tree-helpers.js';
 import { openLocationPropertiesModal } from './navigator/properties-modal.js';
 import { renderSidebarView, renderGridView } from './navigator/navigator-view.js';
@@ -60,6 +61,7 @@ export async function loadRoomMap(roomId, roomName, buildingName, floorName) {
   await exitTimeTravel(true);
 
   updateBreadcrumb(buildingName, floorName, roomName);
+  persistActiveRoomId(roomId);
   const modal = document.getElementById('map-navigator-modal');
   if (modal) closeModal(modal);
 
@@ -72,6 +74,8 @@ export async function loadRoomMap(roomId, roomName, buildingName, floorName) {
           loadMapData(json.data);
           const roomData = json.data.room_data;
           updateBreadcrumb(roomData.building_name, roomData.floor_name, roomData.name);
+          persistActiveRoomId(roomData.id || roomId);
+          import('./history.js').then(({ initHistory }) => initHistory());
         });
       }
     })
@@ -79,6 +83,7 @@ export async function loadRoomMap(roomId, roomName, buildingName, floorName) {
       notify(`No data found for "${roomName}". Loading empty map.`, 'warning');
       import('./renderer.js').then(({ loadMapData }) => {
         loadMapData({ floor_zones: [], walls: [], doors: [], furniture: [], assets: [] });
+        import('./history.js').then(({ initHistory }) => initHistory());
       });
     });
 }

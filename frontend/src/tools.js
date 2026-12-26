@@ -303,6 +303,7 @@ export function bindToolsToStage() {
       if (key === 'z') {
         if (e.shiftKey) redo();
         else undo();
+        clearSelection();
         refreshExplorer();
         e.preventDefault();
         return;

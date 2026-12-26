@@ -89,8 +89,10 @@ export function bindModeToggle() {
       const { exitTimeTravel } = await import('./history-modal.js');
       await exitTimeTravel();
 
-      const { serializeMapState } = await import('./history.js');
+      const { serializeMapState, resetHistory } = await import('./history.js');
       preEditState = serializeMapState();
+      // Anchor Undo/Redo cleanly to the current room's pre-edit state so Ctrl+Z never jumps to a previous room
+      resetHistory(preEditState);
 
       layout.classList.add('is-editing');
       mapStore.setEditMode(true);

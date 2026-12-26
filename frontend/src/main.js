@@ -23,6 +23,7 @@ import { bindMapNavigator, openMapNavigator, updateBreadcrumb, getMapTree, setMa
 import { bindCreateMap } from './create-map.js';
 import { bindHistoryModal } from './history-modal.js';
 import { notify } from './notify.js';
+import { resolveInitialRoomId, getStoredRoomId, persistActiveRoomId } from './utils/room-persistence.js';
 
 function bindCameraControls() {
   document.getElementById('btn-zoom-in')?.addEventListener('click', zoomIn);
@@ -71,19 +72,19 @@ async function init() {
       if (jsonTree.status === 'success') {
         setMapTree(jsonTree.data);
         const currentMapTree = getMapTree();
-        let firstRoomId = null;
-        if (currentMapTree.buildings.length > 0 && 
-            currentMapTree.buildings[0].floors.length > 0 && 
-            currentMapTree.buildings[0].floors[0].rooms.length > 0) {
-            firstRoomId = currentMapTree.buildings[0].floors[0].rooms[0].id;
-        }
+        const initialRoomId = resolveInitialRoomId(
+          currentMapTree,
+          window.location.search,
+          getStoredRoomId()
+        );
         
-        if (firstRoomId) {
-            const roomJson = await api(`get_room.php?id=${firstRoomId}`);
+        if (initialRoomId) {
+            const roomJson = await api(`get_room.php?id=${initialRoomId}`);
             if (roomJson.status === 'success') {
               loadMapData(roomJson.data);
               const roomData = roomJson.data.room_data;
               updateBreadcrumb(roomData.building_name, roomData.floor_name, roomData.name);
+              persistActiveRoomId(roomData.id || initialRoomId);
               import('./history.js').then(({ initHistory }) => initHistory());
             }
         } else {

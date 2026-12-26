@@ -5,34 +5,37 @@ import { escapeHtml } from './utils/dom.js';
 import { computeInventoryHealth } from './utils/inventory-health.js';
 
 let unmappedAssets = [];
+let hasLoadedOnce = false;
+
+export async function loadAndRenderAssetsCatalog(forceRefresh = false) {
+  const body = document.getElementById('assets-catalog-body');
+  const searchVal = document.getElementById('assets-catalog-search')?.value?.toLowerCase() || '';
+
+  if (body && (!hasLoadedOnce || forceRefresh)) {
+    body.innerHTML =
+      '<div style="padding:16px;text-align:center;color:var(--fp-text-muted);font-size:12px;">Fetching assets...</div>';
+  }
+
+  try {
+    unmappedAssets = await fetchUnmappedAssets(forceRefresh);
+    renderAssetsCatalog(searchVal);
+  } catch (_err) {
+    if (body) {
+      body.innerHTML =
+        '<div style="padding:16px;text-align:center;color:#e53e3e;font-size:12px;">Error loading assets.</div>';
+    }
+  }
+}
 
 export function initAssetsCatalog() {
   const panel = document.getElementById('assets-catalog-panel');
-  const btnClose = document.getElementById('btn-close-assets');
-  const btnAssets = document.querySelector('.fp-tool-btn[data-tool="assets"]');
   const searchInput = document.getElementById('assets-catalog-search');
+  const assetsTabBtn = document.querySelector('#edit-dock-tabs .fp-edit-tab[data-tab="assets"]');
 
-  if (!panel || !btnAssets) return;
+  if (!panel) return;
 
-  btnAssets.addEventListener('click', async () => {
-    panel.style.display = 'flex';
-    const body = document.getElementById('assets-catalog-body');
-    if (body) {
-      body.innerHTML = '<div style="padding:16px;text-align:center;color:var(--fp-text-muted);font-size:12px;">Fetching assets...</div>';
-    }
-
-    try {
-      unmappedAssets = await fetchUnmappedAssets();
-      renderAssetsCatalog();
-    } catch (_err) {
-      if (body) {
-        body.innerHTML = '<div style="padding:16px;text-align:center;color:#e53e3e;font-size:12px;">Error loading assets.</div>';
-      }
-    }
-  });
-
-  btnClose?.addEventListener('click', () => {
-    panel.style.display = 'none';
+  assetsTabBtn?.addEventListener('click', () => {
+    loadAndRenderAssetsCatalog(true);
   });
 
   searchInput?.addEventListener('input', (e) => {
@@ -51,12 +54,13 @@ export function renderAssetsCatalog(filter = '') {
     const nameMatch = a.hardware_name && a.hardware_name.toLowerCase().includes(filter);
     const ipMatch = a.ip && a.ip.toLowerCase().includes(filter);
     const macMatch = a.mac && a.mac.toLowerCase().includes(filter);
-    const userMatch = a.user && a.user.toLowerCase().includes(filter);
+    const userMatch = (a.username || a.user) && (a.username || a.user).toLowerCase().includes(filter);
     return nameMatch || ipMatch || macMatch || userMatch;
   });
 
   if (filtered.length === 0) {
-    body.innerHTML = '<div style="padding:16px;text-align:center;color:var(--fp-text-muted);font-size:12px;">No assets found.</div>';
+    body.innerHTML =
+      '<div style="padding:16px;text-align:center;color:var(--fp-text-muted);font-size:12px;">No unmapped assets found.</div>';
     return;
   }
 
@@ -123,15 +127,17 @@ export function getUnmappedAssetsList() {
   return unmappedAssets;
 }
 
-export async function fetchUnmappedAssets() {
-  if (unmappedAssets.length === 0) {
+export async function fetchUnmappedAssets(forceRefresh = false) {
+  if (!hasLoadedOnce || forceRefresh) {
     try {
       const res = await api('get_unmapped_assets.php');
-      if (res && res.data) {
+      if (res && Array.isArray(res.data)) {
         unmappedAssets = res.data;
+        hasLoadedOnce = true;
       }
     } catch (e) {
       console.error('Failed to fetch unmapped assets', e);
+      throw e;
     }
   }
   return unmappedAssets;

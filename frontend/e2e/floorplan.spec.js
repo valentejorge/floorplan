@@ -161,6 +161,13 @@ test.describe('Floorplan OCS Inventory E2E', () => {
       await page.keyboard.press('g');
       await expect(page.locator('#btn-toggle-snap')).toHaveClass(/active/);
 
+      // Assets tab fetches unmapped assets cleanly (never stuck on "Loading...")
+      await page.locator('#edit-dock-tabs .fp-edit-tab[data-tab="assets"]').click();
+      await expect(page.locator('#assets-catalog-panel')).toBeVisible();
+      await expect(page.locator('#assets-catalog-body')).not.toContainText('Loading...');
+      await expect(page.locator('#assets-catalog-body')).not.toContainText('Fetching assets...');
+      await page.locator('#edit-dock-tabs .fp-edit-tab[data-tab="build"]').click();
+
       // Draw a Floor Zone on the canvas using Floor style in Build tab
       await page.locator('#floor-color-picker .fp-floor-option').first().click();
       await expect(page.locator('#build-active-hint')).toBeVisible();
@@ -186,6 +193,12 @@ test.describe('Floorplan OCS Inventory E2E', () => {
       await page.locator('#selection-action-bar [data-action="toggle-lock"]').click();
       await expect(page.locator('#selection-action-bar [data-action="toggle-lock"]')).not.toHaveClass(/is-locked/);
 
+      // Verify Ctrl+Z / Redo stays on the current room (never jumps back to a previous map!)
+      await page.keyboard.press('Control+z');
+      await expect(page.locator('#breadcrumb')).toContainText(roomName);
+      await page.keyboard.press('Control+Shift+z');
+      await expect(page.locator('#breadcrumb')).toContainText(roomName);
+
       // Save via Ctrl+S and wait for save_room.php response
       const savePromise = page.waitForResponse(
         (res) => res.url().includes('save_room.php') && res.request().method() === 'POST'
@@ -197,9 +210,10 @@ test.describe('Floorplan OCS Inventory E2E', () => {
       expect(saveJson.status).toBe('success');
       expect(saveJson.revision_id).toBeGreaterThan(0);
 
-      // Verify persistence in DB after reload
+      // Verify persistence across Ctrl+R reload: page reloads directly onto the SAME room!
       await page.reload();
       await page.waitForSelector('#floorplan-container canvas');
+      await expect(page.locator('#breadcrumb')).toContainText(roomName);
 
       const persisted = await page.evaluate(async (id) => {
         const [roomRes, revRes] = await Promise.all([
@@ -217,11 +231,7 @@ test.describe('Floorplan OCS Inventory E2E', () => {
       expect(persisted.revisions.data.length).toBeGreaterThanOrEqual(1);
       expect(persisted.revisions.data[0].user_id).toBe(OCS_USER);
 
-      // Re-open our E2E room and test the Time Travel Visual Diff panel + Restore flow
-      await page.locator('#search-input').fill(roomName);
-      await page.locator('#search-btn').click();
-      await page.locator('.fp-search-results__item', { hasText: roomName }).first().click();
-      await expect(page.locator('#breadcrumb')).toContainText(roomName);
+      // Test the Time Travel Visual Diff panel + Restore flow right on the reloaded room!
 
       await page.locator('#btn-history').click();
       await expect(page.locator('#main-layout')).toHaveClass(/is-history/);

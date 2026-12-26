@@ -296,38 +296,66 @@ export function requestRender() {
 
 // ── Safe Area Math ──────────────────────────────────────────────────
 /**
- * Calculates the bounding box of the actual drawn map (walls, zones).
+ * Calculates the true visual bounding box of the drawn map (zones, walls, doors, furniture)
+ * in stage world coordinates, accurately accounting for node scaleX/scaleY, rotation, and offsets.
  */
 export function getMapBoundingBox() {
   let minX = Infinity, minY = Infinity;
   let maxX = -Infinity, maxY = -Infinity;
 
-  const checkRect = (x, y, w, h) => {
-    if (x < minX) minX = x;
-    if (y < minY) minY = y;
-    if (x + w > maxX) maxX = x + w;
-    if (y + h > maxY) maxY = y + h;
+  const includeRect = (x, y, w, h) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h)) return;
+    if (w <= 0 && h <= 0) return;
+    const x1 = Math.min(x, x + w);
+    const y1 = Math.min(y, y + h);
+    const x2 = Math.max(x, x + w);
+    const y2 = Math.max(y, y + h);
+    if (x1 < minX) minX = x1;
+    if (y1 < minY) minY = y1;
+    if (x2 > maxX) maxX = x2;
+    if (y2 > maxY) maxY = y2;
   };
 
-  zonesLayer.getChildren().forEach(node => {
-    checkRect(node.x(), node.y(), node.width(), node.height());
-  });
+  const layers = [zonesLayer, wallsLayer, furnitureLayer].filter(Boolean);
+  layers.forEach((layer) => {
+    layer.getChildren().forEach((node) => {
+      if (node.name() === 'view-selection-ring') return;
 
-  wallsLayer.getChildren().forEach(node => {
-    if (node.getClassName() === 'Line') {
-      const pts = node.points();
-      for (let i = 0; i < pts.length; i += 2) {
-        if (pts[i] < minX) minX = pts[i];
-        if (pts[i] > maxX) maxX = pts[i];
-        if (pts[i+1] < minY) minY = pts[i+1];
-        if (pts[i+1] > maxY) maxY = pts[i+1];
+      if (stage && typeof node.getClientRect === 'function') {
+        const rect = node.getClientRect({ skipShadow: true, relativeTo: stage });
+        if (rect && (rect.width > 0 || rect.height > 0)) {
+          includeRect(rect.x, rect.y, rect.width, rect.height);
+          return;
+        }
       }
-    } else if (node.getClassName() === 'Rect') {
-      checkRect(node.x(), node.y(), node.width(), node.height());
-    }
+
+      // Fallback math when stage transform is unavailable
+      if (node.getClassName() === 'Line') {
+        const pts = node.points();
+        const ox = node.x() || 0;
+        const oy = node.y() || 0;
+        const sx = node.scaleX() || 1;
+        const sy = node.scaleY() || 1;
+        for (let i = 0; i < pts.length; i += 2) {
+          const px = ox + pts[i] * sx;
+          const py = oy + pts[i + 1] * sy;
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+        }
+      } else if (node.getClassName() === 'Rect') {
+        includeRect(
+          node.x(),
+          node.y(),
+          node.width() * (node.scaleX() || 1),
+          node.height() * (node.scaleY() || 1)
+        );
+      }
+    });
   });
 
-  if (minX === Infinity) {
+  if (minX === Infinity || maxX <= minX || maxY <= minY) {
     return { x: 0, y: 0, width: 800, height: 600 };
   }
 

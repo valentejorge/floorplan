@@ -183,8 +183,14 @@ async function closeLayoutModal() {
 export function bindLayoutConfigControls() {
   on(EVENTS.ASSET_EDIT_OPEN, (node) => openAssetMicroEdit(node));
 
-  document.getElementById('asset-edit-assign-btn')?.addEventListener('click', () => {
-    document.querySelector('.fp-tool-btn[data-tool="assets"]')?.click();
+  document.getElementById('asset-edit-assign-btn')?.addEventListener('click', async () => {
+    const modal = document.getElementById('asset-edit-modal');
+    if (modal) {
+      modal.classList.remove('visible');
+      modal.style.display = 'none';
+    }
+    const { setActiveEditTab } = await import('../toolbar.js');
+    setActiveEditTab('assets');
     setTimeout(() => document.getElementById('assets-catalog-search')?.focus(), 100);
   });
 

@@ -4,6 +4,7 @@ import { notify } from './notify.js';
 import { escapeHtml } from './utils/dom.js';
 import { checkEditMode } from './edit-mode.js';
 import { updateBreadcrumb } from './map-navigator.js';
+import { persistActiveRoomId } from './utils/room-persistence.js';
 
 const MAP_ICON_SVG =
   '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="2.5 5 7.5 2.5 12.5 5 17.5 2.5 17.5 15 12.5 17.5 7.5 15 2.5 17.5"/><line x1="7.5" y1="2.5" x2="7.5" y2="15"/><line x1="12.5" y1="5" x2="12.5" y2="17.5"/></svg>';
@@ -157,24 +158,32 @@ export function bindSearch() {
       results.querySelectorAll('.fp-search-results__item').forEach((el) => {
         el.addEventListener('click', async () => {
           if (!(await checkEditMode())) return;
+          const { exitTimeTravel } = await import('./history-modal.js');
+          await exitTimeTravel(true);
 
           const roomId = el.dataset.roomId || el.dataset.rId;
           const roomName = el.dataset.r;
 
           if (el.dataset.type === 'room') {
             updateBreadcrumb(el.dataset.b, el.dataset.f, roomName);
+            persistActiveRoomId(roomId);
             notify(`Switched to map: ${roomName}`);
 
             api(`get_room.php?id=${roomId}`)
               .then((json) => {
                 if (json.status === 'success') {
-                  import('./renderer.js').then(({ loadMapData }) => loadMapData(json.data));
+                  import('./renderer.js').then(({ loadMapData }) => {
+                    loadMapData(json.data);
+                    persistActiveRoomId(json.data?.room_data?.id || roomId);
+                    import('./history.js').then(({ initHistory }) => initHistory());
+                  });
                 }
               })
               .catch(() => {
                 notify(`No data found for "${roomName}". Loading empty map.`, 'warning');
                 import('./renderer.js').then(({ loadMapData }) => {
                   loadMapData({ floor_zones: [], walls: [], doors: [], furniture: [], assets: [] });
+                  import('./history.js').then(({ initHistory }) => initHistory());
                 });
               });
           } else {
@@ -187,8 +196,8 @@ export function bindSearch() {
               const panel = document.getElementById('assets-catalog-panel');
               if (panel) {
                 panel.style.display = 'flex';
-                import('./assets-catalog.js').then(({ fetchUnmappedAssets, renderAssetsCatalog }) => {
-                  fetchUnmappedAssets().then(() => renderAssetsCatalog());
+                import('./assets-catalog.js').then(({ loadAndRenderAssetsCatalog }) => {
+                  loadAndRenderAssetsCatalog(true);
                 });
               }
               return;
@@ -196,6 +205,7 @@ export function bindSearch() {
 
             const assetId = el.dataset.assetId;
             updateBreadcrumb(el.dataset.b, el.dataset.f, roomName);
+            persistActiveRoomId(roomId);
             notify(`Focusing asset in ${roomName}...`);
 
             api(`get_room.php?id=${roomId}`)
@@ -203,6 +213,8 @@ export function bindSearch() {
                 if (json.status === 'success') {
                   import('./renderer.js').then(({ loadMapData }) => {
                     loadMapData(json.data);
+                    persistActiveRoomId(json.data?.room_data?.id || roomId);
+                    import('./history.js').then(({ initHistory }) => initHistory());
 
                     setTimeout(() => {
                       Promise.all([import('./engine.js'), import('./explorer.js')]).then(

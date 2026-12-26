@@ -48,6 +48,10 @@ export function setActiveEditTab(tabName) {
 
   if (isEditing && next === 'layers') {
     refreshExplorer();
+  } else if (isEditing && next === 'assets') {
+    import('./assets-catalog.js').then(({ loadAndRenderAssetsCatalog }) => {
+      loadAndRenderAssetsCatalog(true);
+    });
   }
 }
 
