@@ -396,6 +396,46 @@ class MapEngineTest extends TestCase
         $this->assertSame('2026-12-19 09:00:00', $hw['last_date']);
     }
 
+    public function testSaveRoomPersistsValidBlueprintUnderlayAndRejectsSvgXss(): void
+    {
+        $roomId = $this->engine->createLocation(null, 'room', 'Blueprint Tracing Room');
+        $tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+        $this->engine->saveRoom($roomId, 1200, 800, [
+            'architecture' => [
+                'walls' => [],
+                'underlay' => [
+                    'src' => $tinyPng,
+                    'name' => 'floor2-blueprint.png',
+                    'x' => 120,
+                    'y' => 80,
+                    'scale' => 1.25,
+                    'opacity' => 0.4,
+                    'visible' => true,
+                    'locked' => true,
+                ],
+            ],
+            'assets' => [],
+        ], 'admin');
+
+        $room = $this->engine->getRoom($roomId);
+        $this->assertArrayHasKey('underlay', $room['architecture']);
+        $this->assertSame('floor2-blueprint.png', $room['architecture']['underlay']['name']);
+        $this->assertSame(1.25, $room['architecture']['underlay']['scale']);
+        $this->assertSame(0.4, $room['architecture']['underlay']['opacity']);
+
+        // Reject unsafe SVG/XSS data URI
+        $this->expectException(InvalidArgumentException::class);
+        $this->engine->saveRoom($roomId, 1200, 800, [
+            'architecture' => [
+                'underlay' => [
+                    'src' => 'data:image/svg+xml;base64,PHN2Zy8+',
+                    'name' => 'evil.svg',
+                ],
+            ],
+        ], 'admin');
+    }
+
     public function testGetTreeHierarchy(): void
     {
         $bId = $this->engine->createLocation(null, 'building', 'HQ');

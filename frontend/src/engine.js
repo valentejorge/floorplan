@@ -51,6 +51,9 @@ export function captureThumbnail() {
   const prevGridOpacity = gridLayer ? gridLayer.opacity() : 0;
   if (gridLayer && prevGridOpacity > 0) gridLayer.opacity(0);
 
+  const prevBgVisible = backgroundLayer ? backgroundLayer.visible() : true;
+  if (backgroundLayer) backgroundLayer.visible(false);
+
   const activeNodes = globalTransformer ? globalTransformer.nodes() : [];
   if (globalTransformer) globalTransformer.nodes([]);
 
@@ -128,6 +131,7 @@ export function captureThumbnail() {
       }
     });
     if (gridLayer) gridLayer.opacity(prevGridOpacity);
+    if (backgroundLayer) backgroundLayer.visible(prevBgVisible);
     if (globalTransformer) globalTransformer.nodes(activeNodes);
     stage.batchDraw();
   }
@@ -390,6 +394,16 @@ export function getMapBoundingBox() {
   });
 
   if (minX === Infinity || maxX <= minX || maxY <= minY) {
+    // If the room has no walls/zones/furniture yet, frame an uploaded blueprint underlay cleanly
+    if (backgroundLayer && stage) {
+      const bgNode = backgroundLayer.findOne('.blueprint_underlay');
+      if (bgNode && bgNode.visible()) {
+        const bgRect = bgNode.getClientRect({ skipShadow: true, relativeTo: stage });
+        if (bgRect && bgRect.width > 0 && bgRect.height > 0) {
+          return { x: bgRect.x, y: bgRect.y, width: bgRect.width, height: bgRect.height };
+        }
+      }
+    }
     return { x: 0, y: 0, width: 800, height: 600 };
   }
 

@@ -127,6 +127,7 @@ export function bindModeToggle() {
               floor_zones: state.floor_zones || [],
               furniture: state.furniture || [],
               doors: state.doors || [],
+              ...(state.underlay ? { underlay: state.underlay } : {}),
             },
             assets: (state.furniture || []).reduce((acc, f) => {
               if (f.assigned_hardware && f.assigned_hardware.length > 0) {

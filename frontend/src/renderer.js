@@ -10,6 +10,7 @@ import {
   buildAssetLabelLines,
 } from './utils/positioning.js';
 import { computeInventoryHealth, hydrateAssignedHardware } from './utils/inventory-health.js';
+import { loadUnderlay } from './tools/underlay.js';
 
 export let currentAssets = [];
 export let currentRoomData = null;
@@ -43,6 +44,9 @@ export function loadMapData(data, isInitial = true) {
   zonesLayer.destroyChildren();
   wallsLayer.destroyChildren();
   furnitureLayer.destroyChildren();
+
+  // 0. Render optional Blueprint Tracing Underlay on backgroundLayer
+  loadUnderlay(architecture.underlay || null);
 
   // 1. Render Floor Zones
   if (architecture.floor_zones) {

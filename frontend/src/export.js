@@ -7,6 +7,7 @@ import {
   getLayerArchitecture,
   getLayerFurniture,
   getTransformer,
+  backgroundLayer,
   gridLayer,
 } from './engine.js';
 import { mapStore } from './state/map-store.js';
@@ -17,6 +18,7 @@ export const DEFAULT_EXPORT_OPTIONS = Object.freeze({
   background: 'white',
   includeHeader: true,
   includeLegend: true,
+  includeUnderlay: false,
   pixelRatio: 2,
 });
 
@@ -24,7 +26,7 @@ export const DEFAULT_EXPORT_OPTIONS = Object.freeze({
  * Normalizes export options safely with defaults.
  *
  * @param {Partial<typeof DEFAULT_EXPORT_OPTIONS>} [raw]
- * @returns {{background: 'white'|'transparent', includeHeader: boolean, includeLegend: boolean, pixelRatio: 2|3}}
+ * @returns {{background: 'white'|'transparent', includeHeader: boolean, includeLegend: boolean, includeUnderlay: boolean, pixelRatio: 2|3}}
  */
 export function normalizeExportOptions(raw = {}) {
   const opts = raw && typeof raw === 'object' ? raw : {};
@@ -34,6 +36,7 @@ export function normalizeExportOptions(raw = {}) {
     background,
     includeHeader: opts.includeHeader !== undefined ? Boolean(opts.includeHeader) : DEFAULT_EXPORT_OPTIONS.includeHeader,
     includeLegend: opts.includeLegend !== undefined ? Boolean(opts.includeLegend) : DEFAULT_EXPORT_OPTIONS.includeLegend,
+    includeUnderlay: opts.includeUnderlay !== undefined ? Boolean(opts.includeUnderlay) : DEFAULT_EXPORT_OPTIONS.includeUnderlay,
     pixelRatio,
   };
 }
@@ -242,10 +245,12 @@ export function exportStageToPng(rawOptions = {}) {
   }
 
   const prevGridOpacity = gridLayer ? gridLayer.opacity() : 0;
+  const prevBgVisible = backgroundLayer ? backgroundLayer.visible() : true;
   const tr = getTransformer();
   const prevSelected = tr ? tr.nodes() : [];
 
   if (gridLayer) gridLayer.opacity(0);
+  if (backgroundLayer && !opts.includeUnderlay) backgroundLayer.visible(false);
   if (tr) tr.nodes([]);
 
   const padding = 32;
@@ -272,6 +277,7 @@ export function exportStageToPng(rawOptions = {}) {
   }
 
   if (gridLayer) gridLayer.opacity(prevGridOpacity);
+  if (backgroundLayer) backgroundLayer.visible(prevBgVisible);
   if (tr && prevSelected.length > 0) tr.nodes(prevSelected);
 
   const link = document.createElement('a');
@@ -293,12 +299,14 @@ export function readExportOptionsFromDom() {
   const scaleActive = document.querySelector('#export-scale-group .fp-seg-btn.is-active');
   const includeHeader = document.getElementById('export-opt-header')?.checked ?? true;
   const includeLegend = document.getElementById('export-opt-legend')?.checked ?? true;
+  const includeUnderlay = document.getElementById('export-opt-underlay')?.checked ?? false;
 
   return normalizeExportOptions({
     background: bgActive?.dataset.value || 'white',
     pixelRatio: Number(scaleActive?.dataset.value || 2),
     includeHeader,
     includeLegend,
+    includeUnderlay,
   });
 }
 

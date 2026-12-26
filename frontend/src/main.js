@@ -19,6 +19,7 @@ import { bindModeToggle } from './edit-mode.js';
 import { bindExplorerControls } from './explorer.js';
 import { bindSelectionBar } from './panels/selection-bar.js';
 import { bindWallHandlesSync } from './tools/wall-handles.js';
+import { bindUnderlayControls } from './tools/underlay.js';
 import { populateFurnitureCatalog } from './furniture-catalog.js';
 import { bindMapNavigator, openMapNavigator, updateBreadcrumb, getMapTree, setMapTree } from './map-navigator.js';
 import { bindCreateMap } from './create-map.js';
@@ -58,6 +59,7 @@ async function init() {
   bindExplorerControls();
   bindSelectionBar();
   bindWallHandlesSync();
+  bindUnderlayControls();
   populateFurnitureCatalog();
   initAssetsCatalog();
   bindCreateMap();

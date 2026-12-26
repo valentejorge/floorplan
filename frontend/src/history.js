@@ -8,6 +8,7 @@
 import { getLayerFloor, getLayerArchitecture, getLayerFurniture } from './engine.js';
 import { emit } from './event-bus.js';
 import { mapStore, EVENTS } from './state/map-store.js';
+import { getUnderlayState } from './tools/underlay.js';
 
 function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -200,6 +201,8 @@ export function serializeMapState() {
     }
   }
 
+  const underlay = getUnderlayState();
+
   return {
     room_data: roomData ? deepClone(roomData) : null,
     architecture: {
@@ -207,11 +210,13 @@ export function serializeMapState() {
       walls,
       doors: [],
       furniture,
+      ...(underlay ? { underlay } : {}),
     },
     floor_zones,
     walls,
     doors: [],
     furniture,
+    underlay,
     assets: assets.length > 0 ? assets : deepClone(mapStore.getAssets()),
   };
 }

@@ -260,6 +260,14 @@ class MapEngine
         $architecture = isset($payload['architecture']) && is_array($payload['architecture'])
             ? $payload['architecture']
             : [];
+
+        if (array_key_exists('underlay', $architecture)) {
+            $architecture['underlay'] = $this->sanitizeUnderlay($architecture['underlay']);
+            if ($architecture['underlay'] === null) {
+                unset($architecture['underlay']);
+            }
+        }
+
         $architectureJson = json_encode($architecture, JSON_UNESCAPED_UNICODE);
         if ($architectureJson === false) {
             throw new InvalidArgumentException('Failed to encode architecture payload');
@@ -354,6 +362,46 @@ class MapEngine
             $this->pdo->rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Validates and sanitizes an optional blueprint tracing underlay payload.
+     * Only raster base64 data URIs (png, jpeg, webp) under 5 MB are allowed.
+     *
+     * @param mixed $raw
+     * @return array<string, mixed>|null
+     */
+    private function sanitizeUnderlay($raw): ?array
+    {
+        if ($raw === null || $raw === '' || (is_array($raw) && empty($raw['src']))) {
+            return null;
+        }
+        if (!is_array($raw) || !isset($raw['src']) || !is_string($raw['src'])) {
+            throw new InvalidArgumentException('Invalid underlay payload');
+        }
+
+        $src = trim($raw['src']);
+        if (strlen($src) > 5 * 1024 * 1024) {
+            throw new InvalidArgumentException('Underlay image exceeds maximum allowed size');
+        }
+        if (!preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+\/=]+$/', $src)) {
+            throw new InvalidArgumentException('Invalid underlay image format');
+        }
+
+        $name = isset($raw['name']) && is_string($raw['name']) ? trim(substr($raw['name'], 0, 120)) : 'Blueprint';
+        $scale = isset($raw['scale']) && is_numeric($raw['scale']) ? (float) $raw['scale'] : 1.0;
+        $opacity = isset($raw['opacity']) && is_numeric($raw['opacity']) ? (float) $raw['opacity'] : 0.35;
+
+        return [
+            'src' => $src,
+            'name' => $name !== '' ? $name : 'Blueprint',
+            'x' => isset($raw['x']) && is_numeric($raw['x']) ? (float) $raw['x'] : 0.0,
+            'y' => isset($raw['y']) && is_numeric($raw['y']) ? (float) $raw['y'] : 0.0,
+            'scale' => max(0.1, min(5.0, $scale)),
+            'opacity' => max(0.05, min(1.0, $opacity)),
+            'visible' => array_key_exists('visible', $raw) ? (bool) $raw['visible'] : true,
+            'locked' => array_key_exists('locked', $raw) ? (bool) $raw['locked'] : true,
+        ];
     }
 
     /**

@@ -30,6 +30,7 @@ describe('export utilities', () => {
       background: 'white',
       includeHeader: true,
       includeLegend: true,
+      includeUnderlay: false,
       pixelRatio: 2,
     });
     expect(
@@ -37,12 +38,14 @@ describe('export utilities', () => {
         background: 'transparent',
         includeHeader: false,
         includeLegend: false,
+        includeUnderlay: true,
         pixelRatio: 3,
       })
     ).toEqual({
       background: 'transparent',
       includeHeader: false,
       includeLegend: false,
+      includeUnderlay: true,
       pixelRatio: 3,
     });
     expect(normalizeExportOptions({ background: 'invalid', pixelRatio: 99 }).pixelRatio).toBe(2);
@@ -108,6 +111,7 @@ describe('export popover UI', () => {
       background: 'transparent',
       includeHeader: true,
       includeLegend: false,
+      includeUnderlay: false,
       pixelRatio: 3,
     });
 
