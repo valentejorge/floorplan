@@ -46,62 +46,90 @@ export function getTransformer() { return globalTransformer; }
 
 export function captureThumbnail() {
   if (!stage) return null;
-  
-  const wasGridVisible = gridLayer.opacity() > 0;
-  if (wasGridVisible) gridLayer.opacity(0);
-  
-  const activeNodes = globalTransformer.nodes();
-  globalTransformer.nodes([]);
-  
-  // Calculate bounding box of all shapes
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  const layers = [wallsLayer, zonesLayer, furnitureLayer];
-  
-  layers.forEach(layer => {
-    layer.getChildren().forEach(node => {
-      const box = node.getClientRect({ skipTransform: false });
-      if (box.width > 0 && box.height > 0) {
-        if (box.x < minX) minX = box.x;
-        if (box.y < minY) minY = box.y;
-        if (box.x + box.width > maxX) maxX = box.x + box.width;
-        if (box.y + box.height > maxY) maxY = box.y + box.height;
-      }
-    });
-  });
 
-  let dataURL;
-  if (minX !== Infinity && maxX > minX) {
-    const padding = 40; // padding around the drawing
-    const cropX = minX - padding;
-    const cropY = minY - padding;
-    const cropWidth = (maxX - minX) + (padding * 2);
-    const cropHeight = (maxY - minY) + (padding * 2);
-    
-    // Scale the crop so the max dimension is roughly 400px
-    const targetWidth = 400;
-    // We want the resulting image to fit inside a 400px box while maintaining its own aspect ratio
-    const ratio = Math.min(targetWidth / cropWidth, targetWidth / cropHeight);
-    
-    dataURL = stage.toDataURL({
-      mimeType: 'image/png',
-      x: cropX,
-      y: cropY,
-      width: cropWidth,
-      height: cropHeight,
-      pixelRatio: ratio
-    });
-  } else {
-    // Fallback if empty room
-    const targetWidth = 400;
-    const ratio = Math.min(targetWidth / stage.width(), 1);
-    dataURL = stage.toDataURL({
-      mimeType: 'image/png',
-      pixelRatio: ratio
+  const prevGridOpacity = gridLayer ? gridLayer.opacity() : 0;
+  if (gridLayer && prevGridOpacity > 0) gridLayer.opacity(0);
+
+  const activeNodes = globalTransformer ? globalTransformer.nodes() : [];
+  if (globalTransformer) globalTransformer.nodes([]);
+
+  // Temporarily hide all View Map Labels & selection rings so thumbnails are always clean and standardized
+  const hiddenOverlays = [];
+  if (furnitureLayer) {
+    furnitureLayer.getChildren().forEach((group) => {
+      const labelGroup = group.findOne?.('.asset-label-group');
+      if (labelGroup && labelGroup.visible()) {
+        hiddenOverlays.push({ node: labelGroup, parent: group });
+        labelGroup.visible(false);
+        if (group.isCached()) {
+          group.clearCache();
+          group.cache();
+        }
+      }
+      if (group.name() === 'view-selection-ring' && group.visible()) {
+        hiddenOverlays.push({ node: group, parent: null });
+        group.visible(false);
+      }
     });
   }
 
-  if (wasGridVisible) gridLayer.opacity(0.1);
-  globalTransformer.nodes(activeNodes);
+  let dataURL;
+  try {
+    // Calculate bounding box of all clean shapes (without labels or shadows skewing the crop)
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const layers = [wallsLayer, zonesLayer, furnitureLayer].filter(Boolean);
+
+    layers.forEach((layer) => {
+      layer.getChildren().forEach((node) => {
+        if (!node.visible() || node.name() === 'view-selection-ring') return;
+        const box = node.getClientRect({ skipTransform: false, skipShadow: true });
+        if (box.width > 0 && box.height > 0) {
+          if (box.x < minX) minX = box.x;
+          if (box.y < minY) minY = box.y;
+          if (box.x + box.width > maxX) maxX = box.x + box.width;
+          if (box.y + box.height > maxY) maxY = box.y + box.height;
+        }
+      });
+    });
+
+    if (minX !== Infinity && maxX > minX) {
+      const padding = 40;
+      const cropX = minX - padding;
+      const cropY = minY - padding;
+      const cropWidth = (maxX - minX) + (padding * 2);
+      const cropHeight = (maxY - minY) + (padding * 2);
+
+      const targetWidth = 400;
+      const ratio = Math.min(targetWidth / cropWidth, targetWidth / cropHeight);
+
+      dataURL = stage.toDataURL({
+        mimeType: 'image/png',
+        x: cropX,
+        y: cropY,
+        width: cropWidth,
+        height: cropHeight,
+        pixelRatio: ratio,
+      });
+    } else {
+      const targetWidth = 400;
+      const ratio = Math.min(targetWidth / stage.width(), 1);
+      dataURL = stage.toDataURL({
+        mimeType: 'image/png',
+        pixelRatio: ratio,
+      });
+    }
+  } finally {
+    hiddenOverlays.forEach(({ node, parent }) => {
+      node.visible(true);
+      if (parent && parent.isCached()) {
+        parent.clearCache();
+        parent.cache();
+      }
+    });
+    if (gridLayer) gridLayer.opacity(prevGridOpacity);
+    if (globalTransformer) globalTransformer.nodes(activeNodes);
+    stage.batchDraw();
+  }
 
   return dataURL;
 }
