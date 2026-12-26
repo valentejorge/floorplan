@@ -65,7 +65,10 @@ export function renderSearchResultsHtml(items, query) {
     html += `<div class="fp-search-results__section">Maps (${rooms.length})</div>`;
     html += rooms
       .map((item) => {
-        const location = [item.building_name, item.floor_name].filter(Boolean).map(escapeHtml).join(' › ');
+        const location = [item.building_name, item.floor_name]
+          .filter(Boolean)
+          .map((part) => highlightMatch(part, query))
+          .join(' › ');
         return `
           <div class="fp-search-results__item" data-type="room" data-room-id="${escapeHtml(item.room_id)}" data-b="${escapeHtml(item.building_name)}" data-f="${escapeHtml(item.floor_name)}" data-r="${escapeHtml(item.room_name)}">
             <span class="fp-search-results__icon fp-search-results__icon--room">${MAP_ICON_SVG}</span>
@@ -82,6 +85,7 @@ export function renderSearchResultsHtml(items, query) {
   }
 
   if (assets.length > 0) {
+    const qLower = (query || '').trim().toLowerCase();
     html += `<div class="fp-search-results__section">IT Assets (${assets.length})</div>`;
     html += assets
       .map((item) => {
@@ -90,7 +94,13 @@ export function renderSearchResultsHtml(items, query) {
           ? [item.building_name, item.floor_name, item.room_name].filter(Boolean).map(escapeHtml).join(' › ')
           : '';
         const metaParts = [];
-        if (item.ip) metaParts.push(`<span class="fp-search-results__meta-pill">${highlightMatch(item.ip, query)}</span>`);
+        if (item.ip) {
+          metaParts.push(`<span class="fp-search-results__meta-pill">${highlightMatch(item.ip, query)}</span>`);
+        }
+        const macMatches = Boolean(item.mac && qLower && String(item.mac).toLowerCase().includes(qLower));
+        if (macMatches) {
+          metaParts.push(`<span class="fp-search-results__meta-pill">MAC ${highlightMatch(item.mac, query)}</span>`);
+        }
         if (item.username || item.user) {
           metaParts.push(`<span class="fp-search-results__meta-text">${highlightMatch(item.username || item.user, query)}</span>`);
         }
@@ -122,14 +132,8 @@ export function renderSearchResultsHtml(items, query) {
 export function bindSearch() {
   const input = document.getElementById('search-input');
   const btn = document.getElementById('search-btn');
-  const clearBtn = document.getElementById('search-clear-btn');
   const results = document.getElementById('search-results');
   let selectedIndex = -1;
-
-  function syncClearButton() {
-    if (!clearBtn || !input) return;
-    clearBtn.style.display = input.value.length > 0 ? 'inline-flex' : 'none';
-  }
 
   function closeResults() {
     results?.classList.remove('visible');
@@ -178,7 +182,6 @@ export function bindSearch() {
             if (!isMapped) {
               closeResults();
               input.value = '';
-              syncClearButton();
               notify('This asset has not been mapped to any floorplan yet.', 'warning');
 
               const panel = document.getElementById('assets-catalog-panel');
@@ -265,16 +268,8 @@ export function bindSearch() {
 
   let searchTimeout;
   input?.addEventListener('input', () => {
-    syncClearButton();
     clearTimeout(searchTimeout);
     searchTimeout = setTimeout(doSearch, 250);
-  });
-
-  clearBtn?.addEventListener('click', () => {
-    input.value = '';
-    syncClearButton();
-    closeResults();
-    input.focus();
   });
 
   input?.addEventListener('keydown', (e) => {
@@ -347,7 +342,7 @@ export function bindSearch() {
   });
 
   document.addEventListener('click', (e) => {
-    if (results?.classList.contains('visible') && !results.contains(e.target) && e.target !== input && e.target !== btn && e.target !== clearBtn) {
+    if (results?.classList.contains('visible') && !results.contains(e.target) && e.target !== input && e.target !== btn) {
       closeResults();
     }
   });

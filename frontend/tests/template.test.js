@@ -4,7 +4,6 @@ import { mountAppShell } from '../src/template.js';
 const REQUIRED_IDS = [
   'search-input',
   'search-btn',
-  'search-clear-btn',
   'search-results',
   'btn-view-filters',
   'view-filters-dropdown',

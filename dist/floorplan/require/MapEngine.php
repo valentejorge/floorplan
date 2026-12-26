@@ -382,7 +382,7 @@ class MapEngine
             FROM plugin_floorplan_locations l
             LEFT JOIN plugin_floorplan_locations p ON l.parent_id = p.id
             LEFT JOIN plugin_floorplan_locations b ON p.parent_id = b.id
-            WHERE l.type = "room" AND l.name LIKE :q
+            WHERE l.type = "room" AND (l.name LIKE :q OR p.name LIKE :q OR b.name LIKE :q)
             GROUP BY l.id
             LIMIT 50
         ');

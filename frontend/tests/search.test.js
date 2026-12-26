@@ -58,6 +58,42 @@ describe('search formatting and highlighting', () => {
     expect(html).not.toContain('— —');
   });
 
+  it('renders highlighted MAC pill contextually when query matches MAC and highlights floor/building matches', () => {
+    const macHtml = renderSearchResultsHtml(
+      [
+        {
+          type: 'asset',
+          hardware_id: 7,
+          hardware_name: 'SRV-WEB-PROD01',
+          ip: '10.0.1.20',
+          mac: '00:1A:2B:02:FF:11',
+          room_id: 2,
+          room_name: 'Server Room',
+          building_name: 'HQ Tower',
+          floor_name: 'Floor 2',
+        },
+      ],
+      '02:'
+    );
+
+    expect(macHtml).toContain('MAC 00:1A:2B:<mark class="fp-search-mark">02:</mark>FF:11');
+
+    const floorHtml = renderSearchResultsHtml(
+      [
+        {
+          type: 'room',
+          room_id: 2,
+          room_name: 'Server Room',
+          building_name: 'HQ Tower',
+          floor_name: 'Floor 2 - Engineering',
+        },
+      ],
+      'floor'
+    );
+
+    expect(floorHtml).toContain('<mark class="fp-search-mark">Floor</mark> 2 - Engineering');
+  });
+
   it('renders a clean empty state when no items match', () => {
     const html = renderSearchResultsHtml([], 'nonexistent');
     expect(html).toContain('No results found');

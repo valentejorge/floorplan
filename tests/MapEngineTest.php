@@ -445,10 +445,18 @@ class MapEngineTest extends TestCase
         $this->assertNotEmpty($byUser['results']['assets']);
         $this->assertSame('WS-DEV-042', $byUser['results']['assets'][0]['name']);
 
-        // Search by Room name
+        // Search by Room name, Floor name, and Building name
         $byRoom = $this->engine->searchAsset('Alpha');
         $this->assertNotEmpty($byRoom['results']['rooms']);
         $this->assertSame('Data Center Alpha', $byRoom['results']['rooms'][0]['name']);
+
+        $byFloor = $this->engine->searchAsset('Floor 1');
+        $this->assertNotEmpty($byFloor['results']['rooms']);
+        $this->assertSame('Data Center Alpha', $byFloor['results']['rooms'][0]['name']);
+
+        $byBuilding = $this->engine->searchAsset('HQ Tower');
+        $this->assertNotEmpty($byBuilding['results']['rooms']);
+        $this->assertSame('Data Center Alpha', $byBuilding['results']['rooms'][0]['name']);
     }
 
     public function testGetUnmappedAssetsExcludesPlacedAssets(): void
