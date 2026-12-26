@@ -78,7 +78,7 @@ export function bindToolbar() {
     // Auto-switch right dock tab when tool is activated via shortcut (W/F/M/A)
     if (tool === 'wall' || tool === 'floor') {
       if (activeEditTab !== 'build') setActiveEditTab('build');
-    } else if (tool === 'furniture') {
+    } else if (tool === 'furniture' && activeEditTab !== 'build') {
       if (activeEditTab !== 'furniture') setActiveEditTab('furniture');
     } else if (tool === 'assets') {
       if (activeEditTab !== 'assets') setActiveEditTab('assets');
@@ -86,10 +86,13 @@ export function bindToolbar() {
 
     if (buildHint && buildHintText) {
       if (tool === 'wall') {
-        buildHintText.textContent = 'Drawing Wall · Click corners';
+        buildHintText.textContent = 'Drawing Wall · Click corners (Backspace undoes)';
         buildHint.style.display = 'flex';
       } else if (tool === 'floor') {
         buildHintText.textContent = 'Drawing Floor Zone · Click & drag';
+        buildHint.style.display = 'flex';
+      } else if (tool === 'furniture' && activeEditTab === 'build') {
+        buildHintText.textContent = 'Place Opening · Click near any wall to snap';
         buildHint.style.display = 'flex';
       } else {
         buildHint.style.display = 'none';
@@ -191,6 +194,22 @@ export function bindToolbar() {
       setWallType(opt.dataset.type);
       setActiveTool('wall');
       syncCursorAndHint('wall');
+    });
+  });
+
+  // Doors & Windows quick placement / drag-to-wall in Build tab
+  document.querySelectorAll('.fp-opening-option').forEach((opt) => {
+    const type = opt.dataset.opening;
+    opt.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('furniture-type', type);
+      e.dataTransfer.effectAllowed = 'copy';
+    });
+    opt.addEventListener('click', () => {
+      document.querySelectorAll('.fp-opening-option').forEach((x) => x.classList.remove('active'));
+      opt.classList.add('active');
+      setActiveFurnitureType(type);
+      setActiveTool('furniture');
+      notify(`Click near any wall (or drag) to snap a ${type}.`, 'info');
     });
   });
 }

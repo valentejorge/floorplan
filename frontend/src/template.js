@@ -379,7 +379,32 @@ export const APP_SHELL_HTML = `
             </div>
           </div>
 
-          <p class="fp-build-tip">Click any wall or floor style to start drawing on the canvas. Double-click or press <strong>Enter</strong> to finish a wall.</p>
+          <div class="fp-build-section">
+            <div class="fp-build-section__header">
+              <span class="fp-build-section__title">Doors &amp; Windows</span>
+              <span class="fp-build-section__kbd">D</span>
+            </div>
+            <div id="opening-picker" class="fp-floor-grid">
+              <button type="button" class="fp-opening-option" draggable="true" data-opening="door">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 20V4h10v16"/>
+                  <path d="M15 20a10 10 0 0 0 6-9.5"/>
+                  <line x1="3" y1="20" x2="21" y2="20"/>
+                </svg>
+                <span class="fp-picker-label">Door</span>
+              </button>
+              <button type="button" class="fp-opening-option" draggable="true" data-opening="window">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="8" width="18" height="8" rx="1"/>
+                  <line x1="12" y1="8" x2="12" y2="16"/>
+                  <line x1="3" y1="12" x2="21" y2="12"/>
+                </svg>
+                <span class="fp-picker-label">Window</span>
+              </button>
+            </div>
+          </div>
+
+          <p class="fp-build-tip">Click any wall or floor style to draw. Walls snap to corners automatically — press <strong>Backspace</strong> to undo a corner, or click a wall to drag its vertices. Doors &amp; Windows auto-align to walls.</p>
         </div>
 
         <!-- ── IT Assets Tab Panel ──────────────────────────────────── -->

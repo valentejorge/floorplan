@@ -35,6 +35,8 @@ import {
   setFloorColor,
   setWallType,
   setActiveFurnitureType,
+  isDrawingWall,
+  stepBackWallVertex,
   handleFurnitureDown,
   handleFloorDown,
   handleFloorMove,
@@ -231,6 +233,13 @@ export function bindToolsToStage() {
         setActiveTool(shortcut.tool);
         return;
       }
+      if (shortcut.type === 'place-opening' && shortcut.openingType) {
+        e.preventDefault();
+        setActiveFurnitureType(shortcut.openingType);
+        setActiveTool(TOOLS.FURNITURE);
+        notify(`Click or drag near a wall to snap a ${shortcut.openingType}.`, 'info');
+        return;
+      }
       if (shortcut.type === 'toggle-snap') {
         e.preventDefault();
         const enabled = mapStore.toggleGridSnap();
@@ -281,6 +290,12 @@ export function bindToolsToStage() {
 
     if (e.key === 'Enter' && activeTool === TOOLS.WALL) {
       handleWallDblClick();
+      return;
+    }
+
+    if (e.key === 'Backspace' && activeTool === TOOLS.WALL && isDrawingWall()) {
+      e.preventDefault();
+      stepBackWallVertex();
       return;
     }
 

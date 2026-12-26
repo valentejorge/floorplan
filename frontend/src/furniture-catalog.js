@@ -93,6 +93,8 @@ export async function populateFurnitureCatalog() {
         furnitureLayer.add(node);
         node.draggable(true);
         applySnapOnDragEnd(node);
+        const { applyDoorWallSnap } = await import('./tools/wall-handles.js');
+        applyDoorWallSnap(node, false);
         furnitureLayer.getLayer().batchDraw();
         
         const { commitHistory } = await import('./history.js');

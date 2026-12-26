@@ -199,6 +199,15 @@ test.describe('Floorplan OCS Inventory E2E', () => {
       await page.keyboard.press('Control+Shift+z');
       await expect(page.locator('#breadcrumb')).toContainText(roomName);
 
+      // Draw a multi-vertex Wall using Exterior Wall in Build tab and finish with Enter
+      await page.locator('#wall-type-picker .fp-wall-option[data-type="exterior"]').click();
+      await page.mouse.click(startX, startY);
+      await page.mouse.move(startX + 160, startY, { steps: 4 });
+      await page.mouse.click(startX + 160, startY);
+      await page.mouse.move(startX + 160, startY + 120, { steps: 4 });
+      await page.mouse.click(startX + 160, startY + 120);
+      await page.keyboard.press('Enter');
+
       // Save via Ctrl+S and wait for save_room.php response
       const savePromise = page.waitForResponse(
         (res) => res.url().includes('save_room.php') && res.request().method() === 'POST'
@@ -227,6 +236,7 @@ test.describe('Floorplan OCS Inventory E2E', () => {
       }, roomId);
 
       expect(persisted.room.architecture.floor_zones.length).toBeGreaterThanOrEqual(1);
+      expect(persisted.room.architecture.walls.length).toBeGreaterThanOrEqual(1);
       expect(persisted.revisions.status).toBe('success');
       expect(persisted.revisions.data.length).toBeGreaterThanOrEqual(1);
       expect(persisted.revisions.data[0].user_id).toBe(OCS_USER);

@@ -66,6 +66,7 @@ const REQUIRED_IDS = [
   'furniture-catalog-body',
   'floor-color-picker',
   'wall-type-picker',
+  'opening-picker',
   'right-panel-title',
   'explorer-body',
   'layers-body',

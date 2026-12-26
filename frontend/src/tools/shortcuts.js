@@ -48,6 +48,9 @@ export function resolveEditorShortcut(evt, isEditing) {
     if (key === 'l') {
       return { type: 'toggle-lock' };
     }
+    if (key === 'd') {
+      return { type: 'place-opening', openingType: 'door' };
+    }
   }
 
   return null;

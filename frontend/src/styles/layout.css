@@ -699,6 +699,29 @@
   font-family: inherit;
 }
 
+.fp-opening-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--fp-border, #e2e8f0);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--fp-text, #1e293b);
+  cursor: grab;
+  font-family: inherit;
+  width: 100%;
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.fp-opening-option:hover,
+.fp-opening-option.active {
+  border-color: var(--fp-primary, #961b7e);
+  background: rgba(150, 27, 126, 0.05);
+  color: var(--fp-primary, #961b7e);
+}
+
 .fp-build-tip {
   margin: 12px;
   padding: 8px 10px;

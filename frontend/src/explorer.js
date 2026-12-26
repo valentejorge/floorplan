@@ -125,6 +125,10 @@ export function selectNodeById(nodeId) {
       tr.nodes([node]);
       tr.getLayer().batchDraw();
       import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
+      import('./tools/wall-handles.js').then(({ renderWallVertexHandles, clearWallVertexHandles }) => {
+        if (isWall && !isLocked) renderWallVertexHandles(node);
+        else clearWallVertexHandles();
+      });
     } else {
       // View Mode: never show CAD Transformer handles; show a clean highlight ring instead
       tr.nodes([]);
@@ -176,6 +180,7 @@ export function clearSelection() {
   selectedNodeId = null;
   mapStore.setSelectedNodeId(null);
   clearViewSelectionRings();
+  import('./tools/wall-handles.js').then(({ clearWallVertexHandles }) => clearWallVertexHandles());
   getTransformer().nodes([]);
   getTransformer().getLayer()?.batchDraw();
   updatePropertiesPanel(null, { onOpenLayoutConfig: openAssetMicroEdit });

@@ -12,6 +12,7 @@ describe('tools/shortcuts', () => {
     expect(resolveEditorShortcut({ key: 'g' }, true)).toEqual({ type: 'toggle-snap' });
     expect(resolveEditorShortcut({ key: 'r' }, true)).toEqual({ type: 'rotate-cw' });
     expect(resolveEditorShortcut({ key: 'l' }, true)).toEqual({ type: 'toggle-lock' });
+    expect(resolveEditorShortcut({ key: 'd' }, true)).toEqual({ type: 'place-opening', openingType: 'door' });
 
     // Ignored in View Mode
     expect(resolveEditorShortcut({ key: 'w' }, false)).toBeNull();

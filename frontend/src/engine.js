@@ -2,6 +2,7 @@ import Konva from 'konva';
 import { computeAdaptiveLabelScale } from './utils/positioning.js';
 import { mapStore } from './state/map-store.js';
 import { handleNodeSmartGuideDrag, clearSmartGuides } from './tools/smart-guides.js';
+import { isWallOpeningNode, applyDoorWallSnap, clearArchHud } from './tools/wall-handles.js';
 
 export let stage;
 export let backgroundLayer;
@@ -162,11 +163,16 @@ export function applySnapOnDragEnd(node) {
 
   node.off('dragmove.smartguides dragend.smartguides');
   node.on('dragmove.smartguides', () => {
-    handleNodeSmartGuideDrag(node);
+    if (isWallOpeningNode(node)) {
+      applyDoorWallSnap(node, true);
+    } else {
+      handleNodeSmartGuideDrag(node);
+    }
     import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
   });
   node.on('dragend.smartguides', () => {
     clearSmartGuides();
+    clearArchHud();
     import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
   });
 }
@@ -745,12 +751,17 @@ export function setEngineEditMode(isEditing) {
         });
 
         node.on('dragmove.smartguides', () => {
-          handleNodeSmartGuideDrag(node);
+          if (isWallOpeningNode(node)) {
+            applyDoorWallSnap(node, true);
+          } else {
+            handleNodeSmartGuideDrag(node);
+          }
           import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
         });
 
         node.on('dragend.smartguides', () => {
           clearSmartGuides();
+          clearArchHud();
           import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
         });
         
