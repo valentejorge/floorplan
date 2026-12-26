@@ -285,15 +285,16 @@ export function renderAssetContent(group, asset, skinManager) {
     const imgData = skinManager.getImage(asset.type);
     if (imgData) {
       const itemHeight = ASSET_HEIGHT_CM[asset.type] ?? DEFAULT_HEIGHT_CM;
+      const isOpening = asset.type === 'door' || asset.type === 'window';
       group.add(
         new Konva.Image({
           image: imgData.image,
           width: imgData.width,
           height: imgData.height,
           x: -imgData.width / 2,
-          y: -imgData.height / 2,
+          y: asset.type === 'door' ? -(imgData.height - 5) : -imgData.height / 2,
           perfectDrawEnabled: false,
-          ...getShadowProps(itemHeight),
+          ...(isOpening ? {} : getShadowProps(itemHeight)),
         })
       );
     }

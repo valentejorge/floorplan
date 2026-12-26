@@ -95,14 +95,18 @@ export function buildFurnitureNode(data) {
     scaleX: data.scaleX || 1, scaleY: data.scaleY || 1
   });
 
+  // Doors anchor their pivot (0, 0) on the threshold centerline (y = height - 5) so they sit flush on walls
+  const imgX = -skinData.width / 2;
+  const imgY = type === 'door' ? -(skinData.height - 5) : -skinData.height / 2;
+
   const node = new Konva.Image({
     image: skinData.image,
     width: skinData.width,
     height: skinData.height,
-    x: -skinData.width / 2,
-    y: -skinData.height / 2,
+    x: imgX,
+    y: imgY,
     perfectDrawEnabled: false,
-    ...getShadowProps(heightCm)
+    ...(type === 'door' || type === 'window' ? {} : getShadowProps(heightCm))
   });
 
   group.add(node);

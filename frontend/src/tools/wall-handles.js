@@ -7,6 +7,7 @@ import {
   getStage,
   getLayerArchitecture,
   getOverlayLayer,
+  getRelativePointerPosition,
   snapToGrid,
 } from '../engine.js';
 import { on } from '../event-bus.js';
@@ -176,7 +177,9 @@ export function applyDoorWallSnap(node, showRing = true) {
   }
 
   const walls = collectSceneWalls();
-  const snap = findNearestWallSnap({ x: node.x(), y: node.y() }, walls, 36);
+  const pointer = showRing ? getRelativePointerPosition() : null;
+  const probe = pointer && (pointer.x !== 0 || pointer.y !== 0) ? pointer : { x: node.x(), y: node.y() };
+  const snap = findNearestWallSnap(probe, walls, 36);
   if (!snap) {
     clearArchHud();
     return false;

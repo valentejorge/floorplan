@@ -121,7 +121,10 @@ export function projectPointToSegment(point, ax, ay, bx, by) {
   const projX = ax + abx * t;
   const projY = ay + aby * t;
   const dist = Math.hypot(point.x - projX, point.y - projY);
-  const angleDeg = Math.round(((Math.atan2(aby, abx) * 180) / Math.PI + 360) % 360);
+  const rawAngle = Math.round(((Math.atan2(aby, abx) * 180) / Math.PI + 360) % 360);
+  // Signed cross product tells which side of segment A->B the pointer is on (so doors swing toward pointer)
+  const cross = abx * apy - aby * apx;
+  const angleDeg = cross > 1 ? (rawAngle + 180) % 360 : rawAngle;
 
   return { x: projX, y: projY, dist, angleDeg, t };
 }

@@ -52,20 +52,29 @@ describe('tools/arch-geometry', () => {
     expect(vertDown.lengthMeters).toBe(3);
   });
 
-  it('projects a point orthogonally onto a wall segment and auto-aligns Door/Window rotation', () => {
-    const proj = projectPointToSegment({ x: 120, y: 18 }, 0, 0, 200, 0);
-    expect(proj.x).toBe(120);
-    expect(proj.y).toBe(0);
-    expect(proj.dist).toBe(18);
-    expect(proj.angleDeg).toBe(0);
+  it('projects a point orthogonally onto a wall segment and swings doors toward the cursor side', () => {
+    // Wall from (0,0) -> (200,0): pointer below (y = +18) swings door downward (180°); above (y = -18) swings upward (0°)
+    const projBelow = projectPointToSegment({ x: 120, y: 18 }, 0, 0, 200, 0);
+    expect(projBelow.x).toBe(120);
+    expect(projBelow.y).toBe(0);
+    expect(projBelow.dist).toBe(18);
+    expect(projBelow.angleDeg).toBe(180);
+
+    const projAbove = projectPointToSegment({ x: 120, y: -18 }, 0, 0, 200, 0);
+    expect(projAbove.angleDeg).toBe(0);
 
     const walls = [
       { id: 'w-horiz', points: [0, 0, 300, 0] },
       { id: 'w-vert', points: [300, 0, 300, 200] },
     ];
 
-    const snapVert = findNearestWallSnap({ x: 285, y: 110 }, walls, 36);
-    expect(snapVert).toMatchObject({ x: 300, y: 110, angleDeg: 90, wallId: 'w-vert' });
+    // Vertical wall going down (300,0)->(300,200): pointer inside room to the left (x=285) -> swings inward (270°)
+    const snapVertInward = findNearestWallSnap({ x: 285, y: 110 }, walls, 36);
+    expect(snapVertInward).toMatchObject({ x: 300, y: 110, angleDeg: 270, wallId: 'w-vert' });
+
+    // Pointer outside room to the right (x=315) -> swings outward (90°)
+    const snapVertOutward = findNearestWallSnap({ x: 315, y: 110 }, walls, 36);
+    expect(snapVertOutward).toMatchObject({ x: 300, y: 110, angleDeg: 90, wallId: 'w-vert' });
 
     expect(findNearestWallSnap({ x: 150, y: 150 }, walls, 36)).toBeNull();
   });
