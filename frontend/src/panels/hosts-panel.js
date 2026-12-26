@@ -1,0 +1,147 @@
+/**
+ * panels/hosts-panel.js — View-mode IT Hosts list and host details inspector.
+ */
+import Konva from 'konva';
+import { getLayerFurniture, getTransformer } from '../engine.js';
+import { escapeHtml } from '../utils/dom.js';
+
+/**
+ * Renders host details in the bottom properties panel (View Mode).
+ */
+export function renderHostDetails(hw, panel) {
+  if (!panel) panel = document.getElementById('properties-panel');
+  if (!panel) return;
+
+  if (!hw) {
+    panel.classList.add('is-hidden');
+    panel.style.display = 'none';
+    panel.innerHTML = '';
+    return;
+  }
+
+  panel.classList.remove('is-hidden');
+  panel.style.display = 'block';
+
+  const hostname = hw.hardware_name || hw.name || hw.hostname || 'Unknown';
+  const description = hw.description || hw.meta?.description || hw.osname || 'N/A';
+  const user = hw.user || hw.username || hw.workgroup || 'N/A';
+  const ip = hw.ip || hw.ipaddr || 'N/A';
+  const mac = hw.mac || 'N/A';
+  const systemId = hw.hardware_id || hw.id || '';
+
+  panel.innerHTML = `
+    <div class="fp-properties__title">Details</div>
+    <div class="fp-props-container">
+      <table class="fp-props-table">
+        <tr><th>Hostname:</th><td>${escapeHtml(hostname)}</td></tr>
+        <tr><th>Description:</th><td>${escapeHtml(description)}</td></tr>
+        <tr><th>User:</th><td>${escapeHtml(user)}</td></tr>
+        <tr><th>IP:</th><td>${escapeHtml(ip)}</td></tr>
+        <tr><th>MAC:</th><td>${escapeHtml(mac)}</td></tr>
+      </table>
+      ${
+        systemId
+          ? `
+      <div class="fp-props-actions">
+        <a href="/ocsreports/index.php?function=computer&head=1&systemid=${encodeURIComponent(systemId)}" target="_blank" rel="noopener noreferrer" class="fp-btn fp-btn--primary fp-btn--sm fp-full-w">
+          View in OCS Inventory
+        </a>
+      </div>`
+          : ''
+      }
+    </div>
+  `;
+}
+
+/**
+ * Renders the mapped IT hosts list inside `#explorer-body`.
+ */
+export function renderHostsList(body, { selectedNodeId, onSelectNode }) {
+  if (!body) return;
+  body.innerHTML = '';
+
+  const furnitureLayer = getLayerFurniture();
+  if (!furnitureLayer) return;
+
+  const mappedAssets = [];
+  furnitureLayer.find('Group').forEach((group) => {
+    if (group.name() !== 'furniture') return;
+    const data = group.getAttr('entityData');
+    if (data && data.assigned_hardware && data.assigned_hardware.length > 0) {
+      data.assigned_hardware.forEach((hw) => {
+        mappedAssets.push({ asset: hw, parentGroup: group });
+      });
+    }
+  });
+
+  if (mappedAssets.length === 0) {
+    const empty = document.createElement('div');
+    empty.style.padding = '16px';
+    empty.style.textAlign = 'center';
+    empty.style.color = 'var(--fp-text-muted)';
+    empty.style.fontSize = '12px';
+    empty.textContent = 'No mapped assets.';
+    body.appendChild(empty);
+    return;
+  }
+
+  const list = document.createElement('div');
+  list.style.display = 'flex';
+  list.style.flexDirection = 'column';
+
+  mappedAssets.forEach(({ asset, parentGroup }) => {
+    const item = document.createElement('div');
+    const hwId = typeof asset === 'object' ? asset.hardware_id || asset.id : asset;
+    item.className = 'fp-explorer__item' + (parentGroup.id() === selectedNodeId ? ' selected' : '');
+    item.dataset.hwId = hwId;
+    item.dataset.id = parentGroup.id();
+
+    const hwName = typeof asset === 'object' ? asset.hardware_name || 'Unknown' : `ID: ${asset}`;
+    const type = typeof asset === 'object' ? asset.type || 'ASSET' : 'ASSET';
+
+    item.innerHTML = `
+      <div class="fp-explorer__item-icon" style="display:flex;align-items:center;margin-right:6px;color:var(--fp-primary,#961b7e);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+          <line x1="8" y1="21" x2="16" y2="21"></line>
+          <line x1="12" y1="17" x2="12" y2="21"></line>
+        </svg>
+      </div>
+      <div class="fp-explorer__item-name" style="flex:1;">
+        <div style="font-weight:600;font-size:11px;">${escapeHtml(hwName)}</div>
+      </div>
+      <div style="color:var(--fp-text-muted);font-size:10px;text-transform:uppercase;">${escapeHtml(type)}</div>
+    `;
+
+    item.addEventListener('click', () => {
+      const pulse = new Konva.Circle({
+        x: parentGroup.x(),
+        y: parentGroup.y(),
+        radius: 30,
+        stroke: '#961B7E',
+        strokeWidth: 2,
+        opacity: 1,
+      });
+      furnitureLayer.add(pulse);
+      new Konva.Tween({
+        node: pulse,
+        duration: 1,
+        radius: 100,
+        opacity: 0,
+        onFinish: () => pulse.destroy(),
+      }).play();
+
+      const layout = document.getElementById('main-layout');
+      if (layout && layout.classList.contains('is-editing')) {
+        const tr = getTransformer();
+        tr.nodes([parentGroup]);
+        tr.getLayer().batchDraw();
+      }
+      onSelectNode(parentGroup.id());
+    });
+
+    list.appendChild(item);
+  });
+
+  body.appendChild(list);
+}
