@@ -1,79 +1,78 @@
 <?php
-define('AJAX', true);
-$debut = true;
-require_once(__DIR__ . '/../../../../dbconfig.inc.php');
-require_once(__DIR__ . '/../../require/MapEngine.php');
-require_once(__DIR__ . '/../../require/db.php');
 
-header('Content-Type: application/json');
+declare(strict_types=1);
+
+require_once __DIR__ . '/../../require/bootstrap_ajax.php';
+
+$ctx = floorplan_init_ajax(['POST']);
+$data = floorplan_read_json_body();
+
+$action = isset($data['action']) ? (string) $data['action'] : '';
+if ($action === '') {
+    floorplan_json_error(400, 'Invalid payload or missing action');
+}
+
+$pdo = $ctx['pdo'];
+$engine = $ctx['engine'];
 
 try {
-    $pdo = get_floorplan_pdo();
-    $engine = new \Floorplan\MapEngine($pdo);
-    
-    $json = file_get_contents('php://input');
-    $data = json_decode($json, true);
-    
-    if (!$data || empty($data['action'])) {
-        throw new Exception("Invalid payload or missing action");
-    }
-
-    $action = $data['action'];
-
     if ($action === 'delete') {
-        $type = $data['type'];
-        $id = (int)$data['id'];
+        $type = (string) ($data['type'] ?? '');
+        $id = (int) ($data['id'] ?? 0);
 
-        if (in_array($type, ['room', 'floor', 'building'])) {
-            $engine->deleteLocation($id);
-        } else {
-            throw new Exception("Invalid type for delete");
+        if ($id <= 0 || !in_array($type, ['room', 'floor', 'building'], true)) {
+            floorplan_json_error(400, 'Invalid id or type for delete');
         }
-        
+
+        $engine->deleteLocation($id);
         echo json_encode(['status' => 'success']);
-    } 
-    elseif ($action === 'rename') {
-        $id = (int)$data['id'];
-        $name = trim($data['name'] ?? '');
-        if (empty($name)) {
-            throw new Exception("Name cannot be empty");
+    } elseif ($action === 'rename') {
+        $id = (int) ($data['id'] ?? 0);
+        $name = trim((string) ($data['name'] ?? ''));
+        if ($id <= 0 || $name === '') {
+            floorplan_json_error(400, 'Valid id and non-empty name are required');
         }
         $engine->renameLocation($id, $name);
         echo json_encode(['status' => 'success']);
-    }
-    elseif ($action === 'move') {
-        $id = (int)($data['id'] ?? $data['room_id'] ?? 0);
-        $newParentId = (int)($data['parent_id'] ?? $data['new_floor_id'] ?? 0);
-        if (!$id || !$newParentId) {
-            throw new Exception("Missing id or parent_id for move");
+    } elseif ($action === 'move') {
+        $id = (int) ($data['id'] ?? $data['room_id'] ?? 0);
+        $newParentId = (int) ($data['parent_id'] ?? $data['new_floor_id'] ?? 0);
+        if ($id <= 0 || $newParentId <= 0) {
+            floorplan_json_error(400, 'Missing id or parent_id for move');
         }
         $engine->moveLocation($id, $newParentId);
         echo json_encode(['status' => 'success']);
-    } 
-    elseif ($action === 'reorder') {
-        $updates = $data['updates']; // Array of ['id' => 1, 'sort_order' => 5]
+    } elseif ($action === 'reorder') {
+        $updates = $data['updates'] ?? null;
         if (!is_array($updates)) {
-            throw new Exception("Invalid updates payload");
+            floorplan_json_error(400, 'Invalid updates payload');
         }
 
         $pdo->beginTransaction();
         try {
             foreach ($updates as $u) {
-                $engine->updateSortOrder((int)$u['id'], (int)$u['sort_order']);
+                if (!is_array($u) || !isset($u['id'], $u['sort_order'])) {
+                    continue;
+                }
+                $engine->updateSortOrder((int) $u['id'], (int) $u['sort_order']);
             }
             $pdo->commit();
             echo json_encode(['status' => 'success']);
-        } catch (Exception $e) {
-            $pdo->rollBack();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
-    } 
-    else {
-        throw new Exception("Unknown action: " . $action);
+    } else {
+        floorplan_json_error(400, 'Unknown action');
     }
-
+} catch (InvalidArgumentException $e) {
+    floorplan_json_error(400, $e->getMessage());
 } catch (Exception $e) {
-    http_response_code(400);
-    echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+    // Domain safety locks (e.g., cannot delete parent with children) return 400
+    if (str_starts_with($e->getMessage(), 'Cannot delete location')) {
+        floorplan_json_error(400, $e->getMessage());
+    }
+    floorplan_json_error(500, 'Tree operation failed', $e);
 }
-?>

@@ -10,13 +10,14 @@ if (!defined('DO_NOT_REQUIRE_GUI')) {
     define('DO_NOT_REQUIRE_GUI', true);
 }
 
-// Include the canonical MapEngine class
-$localPath = __DIR__ . '/../dist/floorplan/require/MapEngine.php';
-$dockerPath = __DIR__ . '/../require/MapEngine.php';
-if (file_exists($localPath)) {
-    require_once $localPath;
-} else {
-    require_once $dockerPath;
+// Include canonical backend classes
+$requireDir = file_exists(__DIR__ . '/../dist/floorplan/require/MapEngine.php')
+    ? __DIR__ . '/../dist/floorplan/require'
+    : __DIR__ . '/../require';
+
+require_once $requireDir . '/MapEngine.php';
+if (file_exists($requireDir . '/AuthGuard.php')) {
+    require_once $requireDir . '/AuthGuard.php';
 }
 
 /**

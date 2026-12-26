@@ -1,5 +1,9 @@
 <?php
 $query = "
+DROP TABLE IF EXISTS `plugin_floorplan_revisions`;
+DROP TABLE IF EXISTS `plugin_floorplan_rooms_data`;
+DROP TABLE IF EXISTS `plugin_floorplan_assets`;
+DROP TABLE IF EXISTS `plugin_floorplan_locations`;
 DROP TABLE IF EXISTS `plugin_floorplan_objects`;
 DROP TABLE IF EXISTS `plugin_floorplan_rooms`;
 DROP TABLE IF EXISTS `plugin_floorplan_floors`;

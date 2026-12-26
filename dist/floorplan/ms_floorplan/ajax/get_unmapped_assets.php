@@ -1,18 +1,16 @@
 <?php
-define('AJAX', true);
-$debut = true;
-require_once(__DIR__ . '/../../../../dbconfig.inc.php');
-require_once(__DIR__ . '/../../require/MapEngine.php');
-require_once(__DIR__ . '/../../require/db.php');
 
-header('Content-Type: application/json');
+declare(strict_types=1);
+
+require_once __DIR__ . '/../../require/bootstrap_ajax.php';
+
+$ctx = floorplan_init_ajax(['GET']);
 
 try {
-    $pdo = get_floorplan_pdo();
-    $engine = new \Floorplan\MapEngine($pdo);
-    $data = $engine->getUnmappedAssets();
-    echo json_encode(['status' => 'success', 'data' => $data]);
-} catch (Exception $e) {
-    echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+    echo json_encode([
+        'status' => 'success',
+        'data' => $ctx['engine']->getUnmappedAssets(),
+    ]);
+} catch (Throwable $e) {
+    floorplan_json_error(500, 'Failed to load unmapped assets', $e);
 }
-?>

@@ -1,6 +1,6 @@
 <?php
 $NAME = 'floorplan';
-$VERSION = '1.0';
+$VERSION = '1.1.0';
 
 function plugin_floorplan_install() {
     require_once(__DIR__ . '/install.php');
@@ -14,20 +14,17 @@ function plugin_floorplan_uninstall() {
 
 function plugin_floorplan_menu() {
     global $plugins_menu, $pages_refs;
-    
-    // Register the custom page URL routing
-    $pages_refs['floorplan'] = 'extensions/floorplan/floorplan.php';
-    
-    // Auto-grant access to the active user profile
+
+    $pages_refs['ms_floorplan'] = 'extensions/floorplan/ms_floorplan/ms_floorplan.php';
+
     if (isset($_SESSION['OCS']['profile'])) {
-        $_SESSION['OCS']['profile']->addPage('floorplan');
+        $_SESSION['OCS']['profile']->addPage('ms_floorplan');
     }
 
-    // Add to Plugins Menu (for OCS 2.x+)
     if (!isset($plugins_menu['Floorplan'])) {
         $plugins_menu['Floorplan'] = array(
             'NAME' => 'Floorplan CAD',
-            'LINK' => 'floorplan',
+            'LINK' => 'ms_floorplan',
             'ICON' => 'fas fa-map'
         );
     }

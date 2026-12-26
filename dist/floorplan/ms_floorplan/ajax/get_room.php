@@ -1,28 +1,20 @@
 <?php
-define('AJAX', true);
-$debut = true;
-require_once(__DIR__ . '/../../../../dbconfig.inc.php');
-require_once(__DIR__ . '/../../require/MapEngine.php');
-require_once(__DIR__ . '/../../require/db.php');
 
-header('Content-Type: application/json');
+declare(strict_types=1);
+
+require_once __DIR__ . '/../../require/bootstrap_ajax.php';
+
+$ctx = floorplan_init_ajax(['GET']);
+
+$id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+if ($id <= 0) {
+    floorplan_json_error(400, 'Invalid room ID');
+}
 
 try {
-    $pdo = get_floorplan_pdo();
-    $engine = new \Floorplan\MapEngine($pdo);
-    
-    $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
-    if ($id <= 0) {
-        throw new Exception("Invalid room ID");
-    }
-
-    $roomData = $engine->getRoom($id);
-    
-    // Contract: return { "room_data": {...}, "architecture": {...}, "assets": [...] }
-    echo json_encode($roomData);
-
-} catch (Exception $e) {
-    http_response_code(500);
-    echo json_encode(['error' => $e->getMessage()]);
+    echo json_encode($ctx['engine']->getRoom($id));
+} catch (InvalidArgumentException $e) {
+    floorplan_json_error(404, $e->getMessage());
+} catch (Throwable $e) {
+    floorplan_json_error(500, 'Failed to load room', $e);
 }
-?>

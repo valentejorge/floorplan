@@ -25,6 +25,7 @@ class MapEngineTest extends TestCase
     private function setupTestDatabase(): void
     {
         $this->db->exec('SET FOREIGN_KEY_CHECKS = 0');
+        $this->db->exec('DROP TABLE IF EXISTS plugin_floorplan_revisions');
         $this->db->exec('DROP TABLE IF EXISTS plugin_floorplan_rooms_data');
         $this->db->exec('DROP TABLE IF EXISTS plugin_floorplan_assets');
         $this->db->exec('DROP TABLE IF EXISTS plugin_floorplan_locations');
@@ -52,14 +53,15 @@ class MapEngineTest extends TestCase
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         ');
 
-        // Floorplan schema
+        // Floorplan schema (Phase 1 hardened)
         $this->db->exec("
             CREATE TABLE plugin_floorplan_locations (
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 parent_id INT NULL,
                 type ENUM('building', 'floor', 'room') NOT NULL,
                 name VARCHAR(255) NOT NULL,
-                sequence INT DEFAULT 0,
+                sequence INT NOT NULL DEFAULT 0,
+                KEY idx_parent_id (parent_id),
                 FOREIGN KEY (parent_id) REFERENCES plugin_floorplan_locations(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         ");
@@ -71,7 +73,9 @@ class MapEngineTest extends TestCase
                 hardware_id INT NOT NULL,
                 pos_x FLOAT NOT NULL,
                 pos_y FLOAT NOT NULL,
-                rotation FLOAT DEFAULT 0,
+                rotation FLOAT NOT NULL DEFAULT 0,
+                KEY idx_room_id (room_id),
+                UNIQUE KEY uq_fp_assets_hardware (hardware_id),
                 FOREIGN KEY (room_id) REFERENCES plugin_floorplan_locations(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         ');
@@ -79,10 +83,22 @@ class MapEngineTest extends TestCase
         $this->db->exec('
             CREATE TABLE plugin_floorplan_rooms_data (
                 room_id INT PRIMARY KEY,
-                canvas_width INT NOT NULL,
-                canvas_height INT NOT NULL,
+                canvas_width INT NOT NULL DEFAULT 1200,
+                canvas_height INT NOT NULL DEFAULT 800,
                 architecture_payload LONGTEXT,
                 thumbnail LONGTEXT DEFAULT NULL,
+                FOREIGN KEY (room_id) REFERENCES plugin_floorplan_locations(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ');
+
+        $this->db->exec('
+            CREATE TABLE plugin_floorplan_revisions (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                room_id INT NOT NULL,
+                user_id VARCHAR(255) NOT NULL DEFAULT \'system\',
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                map_snapshot LONGTEXT NOT NULL,
+                KEY idx_rev_room (room_id, created_at),
                 FOREIGN KEY (room_id) REFERENCES plugin_floorplan_locations(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         ');
@@ -120,7 +136,7 @@ class MapEngineTest extends TestCase
             'thumbnail' => 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD',
         ];
 
-        $this->engine->saveRoom($roomId, 1200, 800, $payload);
+        $this->engine->saveRoom($roomId, 1200, 800, $payload, 'admin');
 
         $retrieved = $this->engine->getRoom($roomId);
         $this->assertSame(1200, $retrieved['room_data']['canvas_width']);
@@ -132,6 +148,139 @@ class MapEngineTest extends TestCase
         $tree = $this->engine->getMapTree();
         $this->assertNotEmpty($tree['locations']);
         $this->assertSame('data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD', $tree['locations'][0]['thumbnail']);
+    }
+
+    public function testSaveRoomSupportsLargePayloadOver64KB(): void
+    {
+        $roomId = $this->engine->createLocation(null, 'room', 'Dense Open Office');
+
+        // Generate > 120 KB of furniture entries (well above MySQL TEXT 64 KB cap)
+        $furniture = [];
+        for ($i = 0; $i < 600; $i++) {
+            $furniture[] = [
+                'id' => "desk_{$i}",
+                'name' => "Workstation Desk #{$i}",
+                'x' => ($i % 30) * 80,
+                'y' => intdiv($i, 30) * 80,
+                'rotation' => 0,
+                'layout' => [
+                    'table' => 'desk_straight',
+                    'device' => 'desktop_dual',
+                    'chair' => 'office_chair',
+                    'notes' => str_repeat('dense-office-metadata-', 6),
+                ],
+            ];
+        }
+
+        $jsonSize = strlen(json_encode(['furniture' => $furniture]));
+        $this->assertGreaterThan(100000, $jsonSize);
+
+        $this->engine->saveRoom($roomId, 3000, 2000, [
+            'architecture' => ['walls' => [], 'floor_zones' => [], 'furniture' => $furniture],
+            'assets' => [],
+        ], 'admin');
+
+        $retrieved = $this->engine->getRoom($roomId);
+        $this->assertCount(600, $retrieved['architecture']['furniture']);
+        $this->assertSame('desk_599', $retrieved['architecture']['furniture'][599]['id']);
+    }
+
+    public function testSaveRoomPreventsDuplicateHardwareAcrossRooms(): void
+    {
+        $roomA = $this->engine->createLocation(null, 'room', 'Room A');
+        $roomB = $this->engine->createLocation(null, 'room', 'Room B');
+
+        // Place hardware 1 in Room A
+        $this->engine->saveRoom($roomA, 1200, 800, [
+            'architecture' => ['walls' => []],
+            'assets' => [
+                ['hardware_id' => 1, 'pos_x' => 10, 'pos_y' => 20, 'rotation' => 0],
+            ],
+        ], 'admin');
+
+        // Relocate hardware 1 to Room B — must move cleanly without duplicate row or FK/UNIQUE error
+        $this->engine->saveRoom($roomB, 1200, 800, [
+            'architecture' => ['walls' => []],
+            'assets' => [
+                ['hardware_id' => 1, 'pos_x' => 300, 'pos_y' => 400, 'rotation' => 90],
+            ],
+        ], 'admin');
+
+        $count = (int) $this->db->query('SELECT COUNT(*) FROM plugin_floorplan_assets WHERE hardware_id = 1')->fetchColumn();
+        $this->assertSame(1, $count);
+
+        $dataA = $this->engine->getRoom($roomA);
+        $dataB = $this->engine->getRoom($roomB);
+        $this->assertCount(0, $dataA['assets']);
+        $this->assertCount(1, $dataB['assets']);
+        $this->assertSame(300.0, $dataB['assets'][0]['pos_x']);
+    }
+
+    public function testSaveRoomDeduplicatesHardwareWithinSamePayload(): void
+    {
+        $roomId = $this->engine->createLocation(null, 'room', 'Dedup Room');
+
+        $this->engine->saveRoom($roomId, 1200, 800, [
+            'architecture' => ['walls' => []],
+            'assets' => [
+                ['hardware_id' => 2, 'pos_x' => 10, 'pos_y' => 20, 'rotation' => 0],
+                ['hardware_id' => 2, 'pos_x' => 80, 'pos_y' => 90, 'rotation' => 180],
+            ],
+        ], 'admin');
+
+        $retrieved = $this->engine->getRoom($roomId);
+        $this->assertCount(1, $retrieved['assets']);
+        $this->assertSame(80.0, $retrieved['assets'][0]['pos_x']);
+        $this->assertSame(180.0, $retrieved['assets'][0]['rotation']);
+    }
+
+    public function testSaveRoomRecordsAuditRevisions(): void
+    {
+        $roomId = $this->engine->createLocation(null, 'room', 'Audited Room');
+
+        $rev1 = $this->engine->saveRoom($roomId, 1200, 800, [
+            'architecture' => ['walls' => [['id' => 'w1']]],
+            'assets' => [['hardware_id' => 1, 'pos_x' => 10, 'pos_y' => 20, 'rotation' => 0]],
+        ], 'alice');
+
+        $rev2 = $this->engine->saveRoom($roomId, 1400, 900, [
+            'architecture' => ['walls' => [['id' => 'w1'], ['id' => 'w2']]],
+            'assets' => [],
+        ], 'bob');
+
+        $this->assertGreaterThan(0, $rev1);
+        $this->assertGreaterThan($rev1, $rev2);
+
+        $revisions = $this->engine->getRevisions($roomId);
+        $this->assertCount(2, $revisions);
+        $this->assertSame($rev2, $revisions[0]['id']);
+        $this->assertSame('bob', $revisions[0]['user_id']);
+        $this->assertSame(1400, $revisions[0]['map_snapshot']['canvas_width']);
+        $this->assertCount(2, $revisions[0]['map_snapshot']['architecture']['walls']);
+
+        $this->assertSame($rev1, $revisions[1]['id']);
+        $this->assertSame('alice', $revisions[1]['user_id']);
+        $this->assertCount(1, $revisions[1]['map_snapshot']['assets']);
+    }
+
+    public function testSaveRoomRejectsInvalidDimensions(): void
+    {
+        $roomId = $this->engine->createLocation(null, 'room', 'Validation Room');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->engine->saveRoom($roomId, 0, 800, ['architecture' => []], 'admin');
+    }
+
+    public function testSaveRoomRejectsNonExistentRoom(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->engine->saveRoom(999999, 1200, 800, ['architecture' => []], 'admin');
+    }
+
+    public function testCreateLocationValidatesTypeAndName(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->engine->createLocation(null, 'invalid_type', 'Bad');
     }
 
     public function testAssetRelationWithOcsHardware(): void
