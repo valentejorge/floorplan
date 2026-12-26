@@ -2,6 +2,8 @@ import Konva from 'konva';
 import { zonesLayer, wallsLayer, furnitureLayer, requestRender, animateMapEntrance } from './engine.js';
 import { skinManager } from './skins.js';
 import { buildFurnitureNode, getShadowProps, ASSET_HEIGHT_CM, DEFAULT_HEIGHT_CM } from './furniture.js';
+import { mapStore } from './state/map-store.js';
+import { escapeHtml } from './utils/dom.js';
 
 export let currentAssets = [];
 export let currentRoomData = null;
@@ -22,8 +24,9 @@ export function loadMapData(data, isInitial = true) {
     if (emptyStateOverlay) emptyStateOverlay.style.display = 'none';
   }
 
-  currentRoomData = data.room_data || data;
+  currentRoomData = data.room_data || (data.id ? data : currentRoomData);
   currentAssets = data.assets || [];
+  mapStore.setRoom({ room_data: currentRoomData, assets: currentAssets });
   const architecture = data.architecture || data;
 
   // Clear existing objects
@@ -282,8 +285,8 @@ export function renderAssetContent(group, asset, skinManager) {
   // Only add labels and tooltips if there is assigned IT hardware
   const firstHw = (asset.assigned_hardware && asset.assigned_hardware.length > 0) ? asset.assigned_hardware[0] : null;
   if (firstHw) {
-    // Check view filters
-    const filters = window.viewFilters || {};
+    // Check view filters from centralized store
+    const filters = mapStore.getViewFilters();
     const showHostname = filters['filter-hostname'];
     const showIp = filters['filter-ip'];
     const showMac = filters['filter-mac'];
@@ -375,9 +378,9 @@ export function renderAssetContent(group, asset, skinManager) {
     // Clean up previous listeners to avoid duplicates if re-rendered
     group.off('mouseenter.tooltip mousemove.tooltip mouseleave.tooltip');
 
-    group.on('mouseenter.tooltip', (e) => {
+    group.on('mouseenter.tooltip', () => {
       const layoutEl = document.getElementById('main-layout');
-      if (layoutEl && layoutEl.classList.contains('is-editing')) return; // No tooltips in edit mode
+      if (mapStore.isEditMode() || (layoutEl && layoutEl.classList.contains('is-editing'))) return; // No tooltips in edit mode
       
       document.body.style.cursor = 'pointer';
       const tooltip = document.getElementById('asset-tooltip');
@@ -386,16 +389,16 @@ export function renderAssetContent(group, asset, skinManager) {
       // Build tooltip for all assigned hardware
       let hwRows = '';
       asset.assigned_hardware.forEach(hw => {
-        const mac = hw.mac || '—';
-        const user = hw.assignee || 'system';
+        const mac = escapeHtml(hw.mac || '—');
+        const user = escapeHtml(hw.assignee || hw.username || 'system');
         const hwDotColor = hw.status === 'offline' ? '#e53e3e' : hw.status === 'warning' ? '#d69e2e' : '#10b981';
         hwRows += `
           <div class="fp-tooltip__row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:6px;margin-top:4px;">
             <span class="fp-tooltip__label" style="display:flex;align-items:center;gap:4px;">
               <span style="width:6px;height:6px;border-radius:50%;background:${hwDotColor};display:inline-block;"></span>
-              ${hw.hardware_name || 'Unknown'}
+              ${escapeHtml(hw.hardware_name || 'Unknown')}
             </span>
-            <span class="fp-tooltip__value">${hw.ip || '—'}</span>
+            <span class="fp-tooltip__value">${escapeHtml(hw.ip || '—')}</span>
           </div>
           <div class="fp-tooltip__row"><span class="fp-tooltip__label">MAC</span><span class="fp-tooltip__value">${mac}</span></div>
           <div class="fp-tooltip__row"><span class="fp-tooltip__label">Assignee</span><span class="fp-tooltip__value">${user}</span></div>
@@ -406,7 +409,7 @@ export function renderAssetContent(group, asset, skinManager) {
         <div class="fp-tooltip__header">
           <div class="fp-tooltip__title">
             <div style="width:8px;height:8px;border-radius:50%;background:${dotColor};box-shadow:0 0 8px ${dotColor}80;"></div>
-            ${firstHw.hardware_name || 'Unknown'}
+            ${escapeHtml(firstHw.hardware_name || 'Unknown')}
           </div>
           <div class="fp-tooltip__subtitle">${asset.assigned_hardware.length} device(s) assigned</div>
         </div>

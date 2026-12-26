@@ -1,109 +1,213 @@
+/**
+ * history.js — Immutable Undo/Redo HistoryStack & Konva map state serialization.
+ *
+ * Always preserves full room metadata (`room_data`) and mapped IT `assets`
+ * alongside `architecture` layers so Undo/Redo and Edit-Cancel never lose
+ * room context or hardware assignments.
+ */
 import { getLayerFloor, getLayerArchitecture, getLayerFurniture } from './engine.js';
+import { mapStore } from './state/map-store.js';
 
-let historyStack = [];
-let historyIndex = -1;
+function deepClone(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+export class HistoryStack {
+  constructor(maxSize = 50) {
+    this.maxSize = Math.max(1, maxSize);
+    this.stack = [];
+    this.index = -1;
+    this.savedIndex = 0;
+  }
+
+  reset(initialState) {
+    this.stack = [deepClone(initialState)];
+    this.index = 0;
+    this.savedIndex = 0;
+  }
+
+  push(state) {
+    if (this.index < this.stack.length - 1) {
+      this.stack = this.stack.slice(0, this.index + 1);
+      if (this.savedIndex > this.index) {
+        this.savedIndex = -1;
+      }
+    }
+
+    this.stack.push(deepClone(state));
+    if (this.stack.length > this.maxSize) {
+      const overflow = this.stack.length - this.maxSize;
+      this.stack.splice(0, overflow);
+      this.savedIndex = this.savedIndex >= overflow ? this.savedIndex - overflow : -1;
+    }
+
+    this.index = this.stack.length - 1;
+  }
+
+  canUndo() {
+    return this.index > 0;
+  }
+
+  canRedo() {
+    return this.index >= 0 && this.index < this.stack.length - 1;
+  }
+
+  undo() {
+    if (!this.canUndo()) return null;
+    this.index--;
+    return deepClone(this.stack[this.index]);
+  }
+
+  redo() {
+    if (!this.canRedo()) return null;
+    this.index++;
+    return deepClone(this.stack[this.index]);
+  }
+
+  current() {
+    if (this.index < 0 || this.index >= this.stack.length) return null;
+    return deepClone(this.stack[this.index]);
+  }
+
+  markSaved() {
+    this.savedIndex = this.index;
+  }
+
+  isDirty() {
+    return this.index !== this.savedIndex;
+  }
+
+  size() {
+    return this.stack.length;
+  }
+}
+
+const history = new HistoryStack(50);
 let isRestoring = false;
 
 export function initHistory() {
-  historyStack = [];
-  historyIndex = -1;
-  commitHistory();
+  history.reset(serializeMapState());
+  mapStore.setDirty(false);
 }
 
 export function commitHistory() {
   if (isRestoring) return;
-  
-  const state = serializeMapState();
-  
-  // Truncate future if we undo'd and then made a new action
-  if (historyIndex < historyStack.length - 1) {
-    historyStack = historyStack.slice(0, historyIndex + 1);
-  }
-  
-  historyStack.push(state);
-  historyIndex++;
+  history.push(serializeMapState());
+  mapStore.setDirty(history.isDirty());
 }
 
 export function undo() {
-  if (historyIndex > 0) {
-    historyIndex--;
-    restoreState(historyStack[historyIndex]);
+  const prev = history.undo();
+  if (prev) {
+    restoreState(prev);
+    mapStore.setDirty(history.isDirty());
   }
 }
 
 export function redo() {
-  if (historyIndex < historyStack.length - 1) {
-    historyIndex++;
-    restoreState(historyStack[historyIndex]);
+  const next = history.redo();
+  if (next) {
+    restoreState(next);
+    mapStore.setDirty(history.isDirty());
   }
 }
 
 export function resetHistory(state) {
-  historyStack = [state];
-  historyIndex = 0;
+  history.reset(state);
+  mapStore.setDirty(false);
+}
+
+export function markHistorySaved() {
+  history.markSaved();
+  mapStore.setDirty(false);
 }
 
 export function serializeMapState() {
   const getNodesData = (layer) => {
-    return layer.getChildren().map(node => {
+    if (!layer) return [];
+    return layer.getChildren().map((node) => {
       let data;
-      
-      // If it's an IT asset, we pull the assetData
+
       if (node.getAttr('assetData')) {
-         // Deep clone to avoid mutating the original reference
-         data = JSON.parse(JSON.stringify(node.getAttr('assetData') || {}));
-         data.pos_x = node.x();
-         data.pos_y = node.y();
-         if (data.layout) {
-           data.layout.rotation = node.rotation();
-         } else {
-           data.rotation = node.rotation();
-         }
+        data = deepClone(node.getAttr('assetData') || {});
+        data.pos_x = node.x();
+        data.pos_y = node.y();
+        if (data.layout) {
+          data.layout.rotation = node.rotation();
+        } else {
+          data.rotation = node.rotation();
+        }
       } else {
-         data = JSON.parse(JSON.stringify(node.getAttr('entityData') || {}));
-         data.x = node.x();
-         data.y = node.y();
-         data.rotation = node.rotation();
+        data = deepClone(node.getAttr('entityData') || {});
+        data.x = node.x();
+        data.y = node.y();
+        data.rotation = node.rotation();
       }
-      
+
       data.scaleX = node.scaleX();
       data.scaleY = node.scaleY();
-      
+
       if (node.getClassName() === 'Rect') {
         data.width = node.width();
         data.height = node.height();
       } else if (node.getClassName() === 'Line') {
         data.points = node.points();
       }
-      
+
       return data;
     });
   };
 
+  const floor_zones = getNodesData(getLayerFloor());
+  const walls = getNodesData(getLayerArchitecture());
+  const furniture = getNodesData(getLayerFurniture());
+
+  const roomData = mapStore.getRoomData();
+  const assets = [];
+  for (const item of furniture) {
+    if (Array.isArray(item.assigned_hardware)) {
+      for (const hw of item.assigned_hardware) {
+        if (hw && hw.hardware_id) {
+          assets.push({
+            ...hw,
+            pos_x: item.x,
+            pos_y: item.y,
+            rotation: item.rotation || 0,
+          });
+        }
+      }
+    }
+  }
+
   return {
-    floor_zones: getNodesData(getLayerFloor()),
-    walls: getNodesData(getLayerArchitecture()),
-    furniture: getNodesData(getLayerFurniture())
+    room_data: roomData ? deepClone(roomData) : null,
+    architecture: {
+      floor_zones,
+      walls,
+      doors: [],
+      furniture,
+    },
+    floor_zones,
+    walls,
+    doors: [],
+    furniture,
+    assets: assets.length > 0 ? assets : deepClone(mapStore.getAssets()),
   };
 }
 
 function restoreState(state) {
   isRestoring = true;
-  
-  const layout = document.getElementById('main-layout');
-  const isEditing = layout && layout.classList.contains('is-editing');
-  
+  const isEditing = mapStore.isEditMode();
+
   import('./renderer.js').then(({ loadMapData }) => {
-    // We need to disable the camera pan for undo/redo
-    loadMapData(state, false); 
-    
-    // Also re-apply editable state if we are in Edit mode
+    loadMapData(state, false);
+
     if (isEditing) {
       import('./engine.js').then(({ setEngineEditMode }) => {
         setEngineEditMode(true);
       });
     }
-    
+
     isRestoring = false;
   });
 }

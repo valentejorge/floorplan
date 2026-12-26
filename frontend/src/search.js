@@ -1,6 +1,8 @@
 import Konva from 'konva';
 import { api } from './api.js';
 import { notify } from './notify.js';
+import { escapeHtml } from './utils/dom.js';
+import { checkEditMode } from './edit-mode.js';
 import { updateBreadcrumb } from './map-navigator.js';
 
 export function bindSearch() {
@@ -25,42 +27,44 @@ export function bindSearch() {
       if (items.length === 0) {
         results.innerHTML = '<div class="fp-search-results__empty">No results.</div>';
       } else {
-        results.innerHTML = items.map(item => {
-          if (item.type === 'room') {
-            return `
-              <div class="fp-search-results__item" data-type="room" data-room-id="${item.room_id}" data-b="${item.building_name}" data-f="${item.floor_name}" data-r="${item.room_name}">
-                <span class="fp-search-results__name">🗺️ Map: ${item.room_name}</span>
-                <span class="fp-search-results__location">📍 ${item.building_name} › ${item.floor_name}</span>
+        results.innerHTML = items
+          .map((item) => {
+            if (item.type === 'room') {
+              return `
+              <div class="fp-search-results__item" data-type="room" data-room-id="${escapeHtml(item.room_id)}" data-b="${escapeHtml(item.building_name)}" data-f="${escapeHtml(item.floor_name)}" data-r="${escapeHtml(item.room_name)}">
+                <span class="fp-search-results__name">🗺️ Map: ${escapeHtml(item.room_name)}</span>
+                <span class="fp-search-results__location">📍 ${escapeHtml(item.building_name)} › ${escapeHtml(item.floor_name)}</span>
               </div>
             `;
-          } else {
-            const isMapped = !!item.room_id && item.room_id !== "null";
-            const locText = isMapped 
-                 ? `📍 ${item.building_name} › ${item.floor_name} › ${item.room_name}`
-                 : `📍 (Unmapped)`;
-                 
+            }
+
+            const isMapped = Boolean(item.room_id) && item.room_id !== 'null';
+            const locText = isMapped
+              ? `📍 ${escapeHtml(item.building_name)} › ${escapeHtml(item.floor_name)} › ${escapeHtml(item.room_name)}`
+              : '📍 (Unmapped)';
+
             return `
-              <div class="fp-search-results__item" data-type="asset" data-asset-id="${item.asset_id}" data-hw-id="${item.hardware_id}" data-room-id="${item.room_id}" data-r="${item.room_name}" data-b="${item.building_name}" data-f="${item.floor_name}" data-mapped="${isMapped}">
-                <span class="fp-search-results__name">💻 ${item.hardware_name} — ${item.ip || '—'}</span>
+              <div class="fp-search-results__item" data-type="asset" data-asset-id="${escapeHtml(item.asset_id)}" data-hw-id="${escapeHtml(item.hardware_id)}" data-room-id="${escapeHtml(item.room_id)}" data-r="${escapeHtml(item.room_name)}" data-b="${escapeHtml(item.building_name)}" data-f="${escapeHtml(item.floor_name)}" data-mapped="${isMapped}">
+                <span class="fp-search-results__name">💻 ${escapeHtml(item.hardware_name)} — ${escapeHtml(item.ip || '—')}</span>
                 <span class="fp-search-results__location">${locText}</span>
               </div>
             `;
-          }
-        }).join('');
+          })
+          .join('');
 
-        results.querySelectorAll('.fp-search-results__item').forEach(el => {
+        results.querySelectorAll('.fp-search-results__item').forEach((el) => {
           el.addEventListener('click', async () => {
-            if (!(await window.checkEditMode())) return;
-            
+            if (!(await checkEditMode())) return;
+
             const roomId = el.dataset.roomId || el.dataset.rId;
             const roomName = el.dataset.r;
-            
+
             if (el.dataset.type === 'room') {
               updateBreadcrumb(el.dataset.b, el.dataset.f, roomName);
               notify(`Switched to map: ${roomName}`);
-              
+
               api(`get_room.php?id=${roomId}`)
-                .then(json => {
+                .then((json) => {
                   if (json.status === 'success') {
                     import('./renderer.js').then(({ loadMapData }) => loadMapData(json.data));
                   }
@@ -72,14 +76,12 @@ export function bindSearch() {
                   });
                 });
             } else {
-              // It's an asset.
               const isMapped = el.dataset.mapped === 'true';
               if (!isMapped) {
                 results.classList.remove('visible');
                 input.value = '';
-                notify("This asset has not been mapped to any floorplan yet.", "warning");
-                
-                // Open the unmapped assets catalog!
+                notify('This asset has not been mapped to any floorplan yet.', 'warning');
+
                 const panel = document.getElementById('assets-catalog-panel');
                 if (panel) {
                   panel.style.display = 'flex';
@@ -89,51 +91,56 @@ export function bindSearch() {
                 }
                 return;
               }
-              
-              const roomId = el.dataset.roomId;
-              const roomName = el.dataset.r;
+
               const assetId = el.dataset.assetId;
-              
               updateBreadcrumb(el.dataset.b, el.dataset.f, roomName);
               notify(`Loading map and focusing: ${el.dataset.hwId}`);
-              
+
               api(`get_room.php?id=${roomId}`)
-                .then(json => {
+                .then((json) => {
                   if (json.status === 'success') {
                     import('./renderer.js').then(({ loadMapData }) => {
                       loadMapData(json.data);
-                      
-                      // After load, we must focus the asset! Wait a tick for rendering.
+
                       setTimeout(() => {
-                        import('./engine.js').then(({ stage, getLayerFurniture, getTransformer }) => {
+                        import('./engine.js').then(({ getLayerFurniture, getTransformer }) => {
                           const hwId = el.dataset.hwId;
                           const furnitureLayer = getLayerFurniture();
-                          const group = furnitureLayer.getChildren().find(node => {
+                          const group = furnitureLayer.getChildren().find((node) => {
                             const data = node.getAttr('entityData');
                             if (data && data.assigned_hardware) {
-                              return data.assigned_hardware.some(hw => String(hw.hardware_id) === String(hwId) || String(hw.hardware_id) === String(assetId));
+                              return data.assigned_hardware.some(
+                                (hw) =>
+                                  String(hw.hardware_id) === String(hwId) ||
+                                  String(hw.hardware_id) === String(assetId)
+                              );
                             }
                             return false;
                           });
-                          
+
                           if (group) {
-                            // Pulse effect on the found furniture
                             const pulse = new Konva.Circle({
-                              x: group.x(), y: group.y(),
-                              radius: 30, stroke: '#961B7E', strokeWidth: 2, opacity: 1
+                              x: group.x(),
+                              y: group.y(),
+                              radius: 30,
+                              stroke: '#961B7E',
+                              strokeWidth: 2,
+                              opacity: 1,
                             });
                             furnitureLayer.add(pulse);
                             new Konva.Tween({
-                              node: pulse, duration: 1, radius: 100, opacity: 0,
-                              onFinish: () => pulse.destroy()
+                              node: pulse,
+                              duration: 1,
+                              radius: 100,
+                              opacity: 0,
+                              onFinish: () => pulse.destroy(),
                             }).play();
 
-                            // Select it
                             const tr = getTransformer();
                             tr.nodes([group]);
                             tr.getLayer().batchDraw();
                           } else {
-                            console.warn("Searched asset not found in Konva layer. hwId:", hwId, "assetId:", assetId);
+                            console.warn('Searched asset not found in Konva layer. hwId:', hwId, 'assetId:', assetId);
                           }
                         });
                       }, 200);
@@ -153,7 +160,7 @@ export function bindSearch() {
       }
       results.classList.add('visible');
     } catch (e) {
-      console.warn("Search API failed", e);
+      console.warn('Search API failed', e);
     }
   }
 
@@ -165,7 +172,7 @@ export function bindSearch() {
 
   input?.addEventListener('keydown', (e) => {
     if (!results.classList.contains('visible')) return;
-    
+
     const items = Array.from(results.querySelectorAll('.fp-search-results__item'));
     if (items.length === 0) return;
 
@@ -182,7 +189,7 @@ export function bindSearch() {
       if (selectedIndex >= 0 && selectedIndex < items.length) {
         items[selectedIndex].click();
       } else if (items.length > 0) {
-        items[0].click(); // default to first if none selected
+        items[0].click();
       }
     }
   });
@@ -203,29 +210,24 @@ export function bindSearch() {
     doSearch();
   });
 
-  // Vim-like search shortcut ('/' or 'i')
   document.addEventListener('keydown', (e) => {
-    // Ignore if user is already typing in an input or textarea
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
       return;
     }
-    
+
     if (e.key === '/' || e.key === 'i') {
       e.preventDefault();
-      input.focus();
+      input?.focus();
       return;
     }
 
     const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
     const isCmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
-    
-    // Undo: Ctrl+Z
+
     if (isCmdOrCtrl && e.key.toLowerCase() === 'z' && !e.shiftKey) {
       e.preventDefault();
       import('./history.js').then(({ undo }) => undo());
-    }
-    // Redo: Ctrl+Y or Ctrl+Shift+Z
-    else if (isCmdOrCtrl && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
+    } else if (isCmdOrCtrl && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
       e.preventDefault();
       import('./history.js').then(({ redo }) => redo());
     }

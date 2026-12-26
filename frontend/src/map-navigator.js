@@ -5,6 +5,10 @@
 import { api } from './api.js';
 import { notify } from './notify.js';
 import { closeModal } from './modal.js';
+import { checkEditMode } from './edit-mode.js';
+import { emit, on } from './event-bus.js';
+import { mapStore, EVENTS } from './state/map-store.js';
+import { escapeHtml } from './utils/dom.js';
 
 // ════════════════════════════════════════════════════════════════════
 // Map Tree State
@@ -13,7 +17,10 @@ import { closeModal } from './modal.js';
 let currentMapTree = null;
 
 export function getMapTree() { return currentMapTree; }
-export function setMapTree(tree) { currentMapTree = tree; }
+export function setMapTree(tree) {
+  currentMapTree = tree;
+  mapStore.setMapTree(tree);
+}
 
 // ════════════════════════════════════════════════════════════════════
 // Breadcrumb
@@ -25,22 +32,20 @@ export function updateBreadcrumb(building, floor, room) {
   bc.innerHTML = `
     <a href="#" data-nav="root" title="Open Navigator">🗺️ All Maps</a>
     <span> › </span>
-    <a href="#" data-nav="building" title="Open Navigator">${building}</a>
+    <a href="#" data-nav="building" title="Open Navigator">${escapeHtml(building)}</a>
     <span> › </span>
-    <a href="#" data-nav="floor" title="Open Navigator">${floor}</a>
+    <a href="#" data-nav="floor" title="Open Navigator">${escapeHtml(floor)}</a>
     <span> › </span>
-    <span>${room}</span>
+    <span>${escapeHtml(room)}</span>
   `;
 
   bc.querySelectorAll('a').forEach(a => {
     a.addEventListener('click', async (e) => {
       e.preventDefault();
-      if (!(await window.checkEditMode())) return;
-      
-      if (window.openMapNavigator) {
-        const text = a.dataset.nav === 'root' ? '' : a.innerText.trim();
-        window.openMapNavigator(text);
-      }
+      if (!(await checkEditMode())) return;
+
+      const text = a.dataset.nav === 'root' ? '' : a.innerText.trim();
+      openMapNavigator(text);
     });
   });
 }
@@ -50,7 +55,7 @@ export function updateBreadcrumb(building, floor, room) {
 // ════════════════════════════════════════════════════════════════════
 
 export async function loadRoomMap(roomId, roomName, buildingName, floorName) {
-  if (!(await window.checkEditMode())) return;
+  if (!(await checkEditMode())) return;
   
   updateBreadcrumb(buildingName, floorName, roomName);
   
@@ -76,7 +81,6 @@ export async function loadRoomMap(roomId, roomName, buildingName, floorName) {
       });
     });
 };
-window.loadRoomMap = loadRoomMap;
 
 let renderNavigatorSidebar = () => {};
 
@@ -85,7 +89,7 @@ let renderNavigatorSidebar = () => {};
 // ════════════════════════════════════════════════════════════════════
 
 export async function openMapNavigator(preselect = '') {
-  if (!(await window.checkEditMode())) return;
+  if (!(await checkEditMode())) return;
   
   const modal = document.getElementById('map-navigator-modal');
   const sidebar = document.getElementById('navigator-sidebar');
@@ -129,7 +133,6 @@ export async function openMapNavigator(preselect = '') {
     renderNavigatorSidebar('', resolveTargetFid());
   }
 };
-window.openMapNavigator = openMapNavigator;
 
 // ════════════════════════════════════════════════════════════════════
 // Bind Map Navigator (modal, sidebar, grid, reorder, delete, rename)
@@ -426,17 +429,17 @@ export function bindMapNavigator() {
       const showBUp = bTotal > 1 && bIdx > 0;
       const showBDown = bTotal > 1 && bIdx < bTotal - 1;
 
-      html += `<div class="fp-nav-building" data-id="${b.id}" style="display:flex;justify-content:space-between;align-items:center;">
+      html += `<div class="fp-nav-building" data-id="${escapeHtml(b.id)}" style="display:flex;justify-content:space-between;align-items:center;">
         <div style="display:flex;align-items:center;min-width:0;flex:1;">
           ${chevronIcon}
           ${bBuildingIcon}
-          <span class="fp-item-title" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${b.name}</span>
+          <span class="fp-item-title" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(b.name)}</span>
         </div>
         ${isEditMapMode ? `<div class="fp-sidebar-actions" style="display:flex;gap:2px;align-items:center;flex-shrink:0;">
-            <button class="fp-btn-icon fp-btn-rename" data-id="${b.id}" data-name="${b.name}" title="Rename">${pencilSvg}</button>
-            <button class="fp-btn-icon fp-btn-del" data-type="building" data-id="${b.id}" title="Delete">${trashSvg}</button>
-            ${showBUp ? `<button class="fp-btn-icon fp-btn-up" data-type="building" data-id="${b.id}" data-idx="${bIdx}" title="Move up">▲</button>` : ''}
-            ${showBDown ? `<button class="fp-btn-icon fp-btn-down" data-type="building" data-id="${b.id}" data-idx="${bIdx}" title="Move down">▼</button>` : ''}
+            <button class="fp-btn-icon fp-btn-rename" data-id="${escapeHtml(b.id)}" data-name="${escapeHtml(b.name)}" title="Rename">${pencilSvg}</button>
+            <button class="fp-btn-icon fp-btn-del" data-type="building" data-id="${escapeHtml(b.id)}" title="Delete">${trashSvg}</button>
+            ${showBUp ? `<button class="fp-btn-icon fp-btn-up" data-type="building" data-id="${escapeHtml(b.id)}" data-idx="${bIdx}" title="Move up">▲</button>` : ''}
+            ${showBDown ? `<button class="fp-btn-icon fp-btn-down" data-type="building" data-id="${escapeHtml(b.id)}" data-idx="${bIdx}" title="Move down">▼</button>` : ''}
         </div>` : ''}
       </div>`;
       
@@ -444,16 +447,16 @@ export function bindMapNavigator() {
       floorsToRender.forEach((f, fIdx) => {
         const showFUp = fTotal > 1 && fIdx > 0;
         const showFDown = fTotal > 1 && fIdx < fTotal - 1;
-        html += `<div class="fp-nav-floor" data-bid="${b.id}" data-fid="${f.id}" style="display:flex;justify-content:space-between;align-items:center;">
+        html += `<div class="fp-nav-floor" data-bid="${escapeHtml(b.id)}" data-fid="${escapeHtml(f.id)}" style="display:flex;justify-content:space-between;align-items:center;">
           <div style="display:flex;align-items:center;min-width:0;flex:1;">
             ${fFloorIcon}
-            <span class="fp-item-title" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.name}</span>
+            <span class="fp-item-title" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(f.name)}</span>
           </div>
           ${isEditMapMode ? `<div class="fp-sidebar-actions" style="display:flex;gap:2px;align-items:center;flex-shrink:0;">
-              <button class="fp-btn-icon fp-btn-rename" data-id="${f.id}" data-name="${f.name}" title="Rename">${pencilSvg}</button>
-              <button class="fp-btn-icon fp-btn-del" data-type="floor" data-id="${f.id}" title="Delete">${trashSvg}</button>
-              ${showFUp ? `<button class="fp-btn-icon fp-btn-up" data-type="floor" data-bid="${b.id}" data-id="${f.id}" data-idx="${fIdx}" title="Move up">▲</button>` : ''}
-              ${showFDown ? `<button class="fp-btn-icon fp-btn-down" data-type="floor" data-bid="${b.id}" data-id="${f.id}" data-idx="${fIdx}" title="Move down">▼</button>` : ''}
+              <button class="fp-btn-icon fp-btn-rename" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}" title="Rename">${pencilSvg}</button>
+              <button class="fp-btn-icon fp-btn-del" data-type="floor" data-id="${escapeHtml(f.id)}" title="Delete">${trashSvg}</button>
+              ${showFUp ? `<button class="fp-btn-icon fp-btn-up" data-type="floor" data-bid="${escapeHtml(b.id)}" data-id="${escapeHtml(f.id)}" data-idx="${fIdx}" title="Move up">▲</button>` : ''}
+              ${showFDown ? `<button class="fp-btn-icon fp-btn-down" data-type="floor" data-bid="${escapeHtml(b.id)}" data-id="${escapeHtml(f.id)}" data-idx="${fIdx}" title="Move down">▼</button>` : ''}
           </div>` : ''}
         </div>`;
       });
@@ -514,7 +517,7 @@ export function bindMapNavigator() {
         const f = b.floors.find(x => x.id == el.dataset.fid);
         if (f && f.rooms && f.rooms.length > 0) {
             const r = f.rooms[0];
-            window.loadRoomMap(r.id, r.name, b.name, f.name);
+            loadRoomMap(r.id, r.name, b.name, f.name);
         }
       });
     });
@@ -543,7 +546,7 @@ export function bindMapNavigator() {
             for (let f of b.floors) {
                 if (f.rooms && f.rooms.length > 0) {
                     const r = f.rooms[0];
-                    window.loadRoomMap(r.id, r.name, b.name, f.name);
+                    loadRoomMap(r.id, r.name, b.name, f.name);
                     return;
                 }
             }
@@ -685,22 +688,22 @@ export function bindMapNavigator() {
       const showRDown = rTotal > 1 && idx < rTotal - 1;
       
       return `
-      <div class="fp-room-card" data-bname="${building.name}" data-fname="${floor.name}" data-rname="${r.name}" data-room-id="${r.id}">
+      <div class="fp-room-card" data-bname="${escapeHtml(building.name)}" data-fname="${escapeHtml(floor.name)}" data-rname="${escapeHtml(r.name)}" data-room-id="${escapeHtml(r.id)}">
         <div class="fp-room-thumb" style="background:${r.thumbnail ? '#f4f5f7' : r.color}; border-bottom: 1px solid var(--fp-border);">
-          ${r.thumbnail ? `<img src="${r.thumbnail}" style="max-width: 100%; max-height: 100%; object-fit: contain; padding: 4px;" alt="Map">` : r.icon}
+          ${r.thumbnail ? `<img src="${escapeHtml(r.thumbnail)}" style="max-width: 100%; max-height: 100%; object-fit: contain; padding: 4px;" alt="Map">` : r.icon}
         </div>
         ${isEditMapMode ? `
         <div class="fp-room-card-actions">
-            <button class="fp-btn-icon fp-btn-rename" data-id="${r.id}" data-name="${r.name}" title="Rename">${pencilSvg}</button>
-            <button class="fp-btn-icon fp-btn-del" data-type="room" data-id="${r.id}" title="Delete">${trashSvg}</button>
-            ${showRUp ? `<button class="fp-btn-icon fp-grid-up" data-idx="${idx}" data-fid="${floor.id}" data-bid="${building.id}" title="Move left">◀</button>` : ''}
-            ${showRDown ? `<button class="fp-btn-icon fp-grid-down" data-idx="${idx}" data-fid="${floor.id}" data-bid="${building.id}" title="Move right">▶</button>` : ''}
+            <button class="fp-btn-icon fp-btn-rename" data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}" title="Rename">${pencilSvg}</button>
+            <button class="fp-btn-icon fp-btn-del" data-type="room" data-id="${escapeHtml(r.id)}" title="Delete">${trashSvg}</button>
+            ${showRUp ? `<button class="fp-btn-icon fp-grid-up" data-idx="${idx}" data-fid="${escapeHtml(floor.id)}" data-bid="${escapeHtml(building.id)}" title="Move left">◀</button>` : ''}
+            ${showRDown ? `<button class="fp-btn-icon fp-grid-down" data-idx="${idx}" data-fid="${escapeHtml(floor.id)}" data-bid="${escapeHtml(building.id)}" title="Move right">▶</button>` : ''}
         </div>` : ''}
         <div class="fp-room-info" style="flex:1;">
-          <div class="fp-room-name fp-item-title" title="${r.name}">${r.name}</div>
+          <div class="fp-room-name fp-item-title" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</div>
           <div class="fp-room-meta">
             <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor"><rect x="3" y="2" width="14" height="16" rx="2"/></svg>
-            ${r.assetCount} assets
+            ${Number(r.assetCount) || 0} assets
           </div>
         </div>
       </div>
@@ -771,23 +774,22 @@ export function bindMapNavigator() {
         if (isEditMapMode) return; // Disable loading maps while in edit mode
         if (e.target.tagName === 'BUTTON') return;
 
-        if (!(await window.checkEditMode())) return;
-        
+        if (!(await checkEditMode())) return;
+
         const roomName = card.dataset.rname;
-        const roomId = card.dataset.roomId || '100'; // Default fallback
-        window.loadRoomMap(roomId, roomName, card.dataset.bname, card.dataset.fname);
+        const roomId = card.dataset.roomId || '100';
+        loadRoomMap(roomId, roomName, card.dataset.bname, card.dataset.fname);
       });
     });
   }
 
+  on(EVENTS.NAVIGATOR_OPEN, (preselect) => openMapNavigator(preselect || ''));
+
   const createModal = document.getElementById('create-map-modal');
   if (btnNewMap && createModal) {
     btnNewMap.addEventListener('click', () => {
-      closeModal(modal); // Close navigator
-      window.openCreateMapModal();
+      closeModal(modal);
+      emit(EVENTS.CREATE_MAP_OPEN);
     });
   }
-
-  // Window bridge for backward compat
-  window.renderNavigatorSidebar = renderNavigatorSidebar;
 }

@@ -16,6 +16,7 @@ import { bindViewFilters } from './view-filters.js';
 import { bindToolbar, bindLegacyFurnitureModal } from './toolbar.js';
 import { bindSearch } from './search.js';
 import { bindModeToggle } from './edit-mode.js';
+import { bindExplorerControls } from './explorer.js';
 import { populateFurnitureCatalog } from './furniture-catalog.js';
 import { bindMapNavigator, openMapNavigator, updateBreadcrumb, getMapTree, setMapTree } from './map-navigator.js';
 import { bindCreateMap } from './create-map.js';
@@ -50,6 +51,7 @@ async function init() {
   bindLegacyFurnitureModal();
   bindMapNavigator();
   bindModeToggle();
+  bindExplorerControls();
   populateFurnitureCatalog();
   initAssetsCatalog();
   bindCreateMap();

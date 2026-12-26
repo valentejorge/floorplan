@@ -1,40 +1,26 @@
 /**
- * view-filters.js — View filter checkboxes + localStorage sync
+ * view-filters.js — View filter checkboxes synchronized with centralized mapStore.
  */
+import { mapStore } from './state/map-store.js';
 
-let viewFilters = {};
+const FILTER_IDS = ['filter-hostname', 'filter-ip', 'filter-mac', 'filter-user'];
 
 export function getFilters() {
-  return viewFilters;
+  return mapStore.getViewFilters();
 }
 
 export function bindViewFilters() {
   const btn = document.getElementById('btn-view-filters');
   const dropdown = document.getElementById('view-filters-dropdown');
-  const filterIds = ['filter-hostname', 'filter-ip', 'filter-mac', 'filter-user'];
-  
-  // Load from localStorage or default to false
-  const saved = localStorage.getItem('fpViewFilters');
-  if (saved) {
-    viewFilters = JSON.parse(saved);
-  } else {
-    filterIds.forEach(id => viewFilters[id] = false);
-  }
-  
-  // Keep window.viewFilters in sync for backward compatibility
-  window.viewFilters = viewFilters;
-  
-  // Sync UI with state
-  filterIds.forEach(id => {
+
+  const viewFilters = mapStore.loadViewFilters();
+
+  FILTER_IDS.forEach((id) => {
     const cb = document.getElementById(id);
     if (cb) {
-      cb.checked = !!viewFilters[id];
+      cb.checked = Boolean(viewFilters[id]);
       cb.addEventListener('change', (e) => {
-        viewFilters[id] = e.target.checked;
-        window.viewFilters = viewFilters;
-        localStorage.setItem('fpViewFilters', JSON.stringify(viewFilters));
-        
-        // Trigger a re-render of labels
+        mapStore.setViewFilter(id, e.target.checked);
         import('./renderer.js').then(({ forceRenderLabels }) => {
           forceRenderLabels();
         });
@@ -42,31 +28,27 @@ export function bindViewFilters() {
     }
   });
 
-  // Toggle dropdown
   btn?.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (!dropdown) return;
     dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
   });
 
-  // Clear filters
   const btnClear = document.getElementById('btn-clear-filters');
   btnClear?.addEventListener('click', (e) => {
     e.stopPropagation();
-    filterIds.forEach(id => {
-      viewFilters[id] = false;
+    mapStore.clearViewFilters();
+    FILTER_IDS.forEach((id) => {
       const cb = document.getElementById(id);
       if (cb) cb.checked = false;
     });
-    window.viewFilters = viewFilters;
-    localStorage.setItem('fpViewFilters', JSON.stringify(viewFilters));
     import('./renderer.js').then(({ forceRenderLabels }) => {
       forceRenderLabels();
     });
   });
-  
-  // Close when clicking outside
+
   document.addEventListener('click', (e) => {
-    if (dropdown && dropdown.style.display === 'block' && !dropdown.contains(e.target) && !btn.contains(e.target)) {
+    if (dropdown && dropdown.style.display === 'block' && !dropdown.contains(e.target) && !btn?.contains(e.target)) {
       dropdown.style.display = 'none';
     }
   });

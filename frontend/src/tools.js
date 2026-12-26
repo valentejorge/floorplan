@@ -5,6 +5,8 @@
  * handlers on the Konva Stage for each tool mode.
  */
 import Konva from 'konva';
+import { emit } from './event-bus.js';
+import { EVENTS } from './state/map-store.js';
 import {
   getStage, getLayerFloor, getLayerArchitecture, getLayerFurniture,
   getOverlayLayer, getTransformer,
@@ -334,9 +336,9 @@ export function handleStageDblClick(e) {
     }
     
     if (node && node.nodeType === 'Group') {
-      const isEditable = !!node.getAttr('assetData');
-      if (isEditable && window.openAssetMicroEdit) {
-        window.openAssetMicroEdit(node);
+      const isEditable = !!node.getAttr('assetData') || node.getAttr('entityData')?.layer === 'furniture';
+      if (isEditable) {
+        emit(EVENTS.ASSET_EDIT_OPEN, node);
       }
     }
   }

@@ -10,6 +10,9 @@ import {
   getTransformer,
 } from './engine.js';
 import { commitHistory } from './history.js';
+import { on } from './event-bus.js';
+import { mapStore, EVENTS } from './state/map-store.js';
+import { escapeHtml } from './utils/dom.js';
 
 let selectedNodeId = null;
 let onSelectCallback = null;
@@ -149,9 +152,9 @@ export function refreshExplorer() {
             </svg>
           </div>
           <div class="fp-explorer__item-name" style="flex:1;">
-            <div style="font-weight:600;font-size:11px;">${hwName}</div>
+            <div style="font-weight:600;font-size:11px;">${escapeHtml(hwName)}</div>
           </div>
-          <div style="color:var(--fp-text-muted);font-size:10px;text-transform:uppercase;">${type}</div>
+          <div style="color:var(--fp-text-muted);font-size:10px;text-transform:uppercase;">${escapeHtml(type)}</div>
         `;
         
         item.addEventListener('click', () => {
@@ -276,7 +279,7 @@ export function refreshExplorer() {
 
         item.innerHTML = `
           <div class="fp-explorer__item-icon" style="background-color: ${color}"></div>
-          <div class="fp-explorer__item-name" style="flex:1;font-weight:500;">${displayName}</div>
+          <div class="fp-explorer__item-name" style="flex:1;font-weight:500;">${escapeHtml(displayName)}</div>
           ${actionsHtml}
         `;
 
@@ -386,9 +389,7 @@ export function refreshExplorer() {
           // Configure button clicked
           if (e.target.closest('.fp-layer-btn-edit')) {
             e.stopPropagation();
-            if (typeof window.openAssetMicroEdit === 'function') {
-              window.openAssetMicroEdit(node);
-            }
+            openAssetMicroEdit(node);
             return;
           }
 
@@ -526,15 +527,15 @@ export function renderHostDetails(hw, panel) {
     <div class="fp-properties__title">Details</div>
     <div class="fp-props-container">
       <table class="fp-props-table">
-        <tr><th>Hostname:</th><td>${hostname}</td></tr>
-        <tr><th>Description:</th><td>${description}</td></tr>
-        <tr><th>User:</th><td>${user}</td></tr>
-        <tr><th>IP:</th><td>${ip}</td></tr>
-        <tr><th>MAC:</th><td>${mac}</td></tr>
+        <tr><th>Hostname:</th><td>${escapeHtml(hostname)}</td></tr>
+        <tr><th>Description:</th><td>${escapeHtml(description)}</td></tr>
+        <tr><th>User:</th><td>${escapeHtml(user)}</td></tr>
+        <tr><th>IP:</th><td>${escapeHtml(ip)}</td></tr>
+        <tr><th>MAC:</th><td>${escapeHtml(mac)}</td></tr>
       </table>
       ${systemId ? `
       <div class="fp-props-actions">
-        <a href="/ocsreports/index.php?function=computer&head=1&systemid=${systemId}" target="_blank" class="fp-btn fp-btn--primary fp-btn--sm fp-full-w">
+        <a href="/ocsreports/index.php?function=computer&head=1&systemid=${encodeURIComponent(systemId)}" target="_blank" rel="noopener noreferrer" class="fp-btn fp-btn--primary fp-btn--sm fp-full-w">
           View in OCS Inventory
         </a>
       </div>` : ''}
@@ -571,8 +572,8 @@ function updateProperties(node) {
         <div class="fp-properties__title">Details</div>
         <div class="fp-props-container">
           <table class="fp-props-table">
-            <tr><th>Name:</th><td>${name}</td></tr>
-            ${data.type ? `<tr><th>Type:</th><td>${data.type}</td></tr>` : ''}
+            <tr><th>Name:</th><td>${escapeHtml(name)}</td></tr>
+            ${data.type ? `<tr><th>Type:</th><td>${escapeHtml(data.type)}</td></tr>` : ''}
           </table>
         </div>
       `;
@@ -589,7 +590,7 @@ function updateProperties(node) {
       <div class="fp-text-label" style="margin-bottom:8px;">Design</div>
       <div class="fp-prop-row" style="margin-bottom:8px;">
         <span class="fp-text-muted">Name</span>
-        <span class="fp-text-body">${name}</span>
+        <span class="fp-text-body">${escapeHtml(name)}</span>
       </div>
       <div class="fp-prop-grid" style="margin-bottom:12px;">
         <div class="fp-input-group">
@@ -659,7 +660,7 @@ function updateProperties(node) {
     const btn = document.getElementById('btn-edit-asset-layout');
     if (btn) {
       btn.addEventListener('click', () => {
-        if (window.openAssetMicroEdit) window.openAssetMicroEdit(node);
+        openAssetMicroEdit(node);
       });
     }
   }
@@ -672,12 +673,12 @@ function updateProperties(node) {
 let currentMicroEditNode = null;
 let microEditBackupState = null;
 
-window.openAssetMicroEdit = async function(node) {
+export async function openAssetMicroEdit(node) {
   const modal = document.getElementById('asset-edit-modal');
   if (!modal) return;
-  
+
   currentMicroEditNode = node;
-  window.currentMicroEditNode = node; // Global exposure
+  mapStore.setMicroEditNode(node);
   
   const data = node.getAttr('entityData');
   if (!data.layout) data.layout = { table: data.type };
@@ -752,21 +753,58 @@ export async function renderAssignedHardware(data) {
   // Note: the unmapped select dropdown was removed for scalability
 }
 
-// Global hook for the Add button
-const addBtn = document.getElementById('asset-edit-assign-btn');
-if (addBtn) {
-  addBtn.addEventListener('click', () => {
-    // Open the Unmapped Assets sidebar
-    const btnAssets = document.querySelector('.fp-tool-btn[data-tool="assets"]');
-    if (btnAssets) {
-      btnAssets.click();
+export function bindExplorerControls() {
+  on(EVENTS.ASSET_EDIT_OPEN, (node) => openAssetMicroEdit(node));
+
+  const addBtn = document.getElementById('asset-edit-assign-btn');
+  if (addBtn) {
+    addBtn.addEventListener('click', () => {
+      const btnAssets = document.querySelector('.fp-tool-btn[data-tool="assets"]');
+      if (btnAssets) {
+        btnAssets.click();
+      }
+      setTimeout(() => {
+        const searchInput = document.getElementById('assets-catalog-search');
+        if (searchInput) searchInput.focus();
+      }, 100);
+    });
+  }
+
+  ['asset-edit-table', 'asset-edit-device', 'asset-edit-chair', 'asset-edit-rotation'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', liveUpdateNode);
+  });
+
+  document.getElementById('asset-edit-close')?.addEventListener('click', () => {
+    document.getElementById('asset-edit-cancel')?.click();
+  });
+
+  document.getElementById('asset-edit-cancel')?.addEventListener('click', async () => {
+    if (currentMicroEditNode && microEditBackupState) {
+      currentMicroEditNode.setAttr('entityData', microEditBackupState);
+
+      currentMicroEditNode.rotation(microEditBackupState.layout?.rotation || 0);
+      currentMicroEditNode.clearCache();
+
+      const { renderAssetContent } = await import('./renderer.js');
+      const { skinManager } = await import('./skins.js');
+      renderAssetContent(currentMicroEditNode, microEditBackupState, skinManager);
+
+      const bbox = currentMicroEditNode.findOne('.edit-bbox');
+      if (bbox) bbox.destroy();
+
+      currentMicroEditNode.cache();
+      currentMicroEditNode.getLayer()?.batchDraw();
     }
-    
-    // Optionally bring focus to search
-    setTimeout(() => {
-      const searchInput = document.getElementById('assets-catalog-search');
-      if (searchInput) searchInput.focus();
-    }, 100);
+
+    closeModal();
+  });
+
+  document.getElementById('asset-edit-save')?.addEventListener('click', async () => {
+    import('./history.js').then(({ commitHistory }) => {
+      commitHistory();
+    });
+    closeModal();
   });
 }
 
@@ -814,46 +852,6 @@ async function liveUpdateNode() {
   currentMicroEditNode.getLayer().batchDraw();
 }
 
-// Bind live update to selects
-['asset-edit-table', 'asset-edit-device', 'asset-edit-chair', 'asset-edit-rotation'].forEach(id => {
-  const el = document.getElementById(id);
-  if (el) el.addEventListener('change', liveUpdateNode);
-});
-
-// Close & Cancel
-document.getElementById('asset-edit-close')?.addEventListener('click', () => {
-  document.getElementById('asset-edit-cancel')?.click();
-});
-
-document.getElementById('asset-edit-cancel')?.addEventListener('click', async () => {
-  if (currentMicroEditNode && microEditBackupState) {
-    currentMicroEditNode.setAttr('entityData', microEditBackupState);
-    
-    currentMicroEditNode.rotation(microEditBackupState.layout?.rotation || 0);
-    currentMicroEditNode.clearCache();
-    
-    const { renderAssetContent } = await import('./renderer.js');
-    const { skinManager } = await import('./skins.js');
-    renderAssetContent(currentMicroEditNode, microEditBackupState, skinManager);
-
-    let bbox = currentMicroEditNode.findOne('.edit-bbox');
-    if (bbox) bbox.destroy();
-    
-    currentMicroEditNode.cache();
-    currentMicroEditNode.getLayer()?.batchDraw();
-  }
-  
-  closeModal();
-});
-
-// Save
-document.getElementById('asset-edit-save')?.addEventListener('click', async () => {
-  import('./history.js').then(({ commitHistory }) => {
-    commitHistory();
-  });
-  closeModal();
-});
-
 async function closeModal() {
   const modal = document.getElementById('asset-edit-modal');
   if (modal) {
@@ -870,7 +868,7 @@ async function closeModal() {
     }
   }
   currentMicroEditNode = null;
-  window.currentMicroEditNode = null;
+  mapStore.setMicroEditNode(null);
   microEditBackupState = null;
   const { zoomOutToSafe } = await import('./engine.js');
   zoomOutToSafe();
