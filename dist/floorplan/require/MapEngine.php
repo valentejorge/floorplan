@@ -355,14 +355,22 @@ class MapEngine
         $like = '%' . $query . '%';
 
         $hwStmt = $this->pdo->prepare('
-            SELECT h.ID AS hardware_id, ANY_VALUE(h.NAME) AS name, ANY_VALUE(a.room_id) AS room_id, ANY_VALUE(l.name) AS room_name, ANY_VALUE(f.name) AS floor_name, ANY_VALUE(b.name) AS building_name
+            SELECT h.ID AS hardware_id,
+                   ANY_VALUE(h.NAME) AS name,
+                   ANY_VALUE(n.IPADDRESS) AS ip,
+                   ANY_VALUE(n.MACADDR) AS mac,
+                   ANY_VALUE(h.USERID) AS username,
+                   ANY_VALUE(a.room_id) AS room_id,
+                   ANY_VALUE(l.name) AS room_name,
+                   ANY_VALUE(f.name) AS floor_name,
+                   ANY_VALUE(b.name) AS building_name
             FROM hardware h
             LEFT JOIN plugin_floorplan_assets a ON a.hardware_id = h.ID
             LEFT JOIN plugin_floorplan_locations l ON a.room_id = l.id
             LEFT JOIN plugin_floorplan_locations f ON l.parent_id = f.id
             LEFT JOIN plugin_floorplan_locations b ON f.parent_id = b.id
             LEFT JOIN networks n ON n.HARDWARE_ID = h.ID
-            WHERE h.NAME LIKE :q OR n.IPADDRESS LIKE :q OR n.MACADDR LIKE :q
+            WHERE h.NAME LIKE :q OR n.IPADDRESS LIKE :q OR n.MACADDR LIKE :q OR h.USERID LIKE :q
             GROUP BY h.ID
             LIMIT 50
         ');

@@ -31,7 +31,13 @@ export const APP_SHELL_HTML = `
               <line x1="13.5" y1="13.5" x2="17.5" y2="17.5"/>
             </svg>
           </button>
-          <input id="search-input" class="fp-topbar__input" type="text" placeholder="Search hostname, IP, MAC, maps…" autocomplete="off" aria-label="Search floorplans and IT assets" />
+          <input id="search-input" class="fp-topbar__input" type="text" placeholder="Search hostname, IP, MAC, user, maps…" autocomplete="off" aria-label="Search floorplans and IT assets" />
+          <button id="search-clear-btn" type="button" class="fp-search-pill__clear" aria-label="Clear search" title="Clear search" style="display:none;">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="4" y1="4" x2="12" y2="12"/>
+              <line x1="12" y1="4" x2="4" y2="12"/>
+            </svg>
+          </button>
           <kbd class="fp-search-pill__kbd" aria-hidden="true">/</kbd>
           <div id="search-results" class="fp-search-results"></div>
         </div>

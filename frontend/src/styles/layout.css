@@ -109,6 +109,27 @@
   color: #94a3b8;
 }
 
+.fp-search-pill__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fp-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+
+.fp-search-pill__clear:hover {
+  background: rgba(15, 23, 42, 0.08);
+  color: var(--fp-text);
+}
+
 .fp-search-pill__kbd {
   display: inline-flex;
   align-items: center;

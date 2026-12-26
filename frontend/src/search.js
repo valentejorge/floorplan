@@ -5,17 +5,141 @@ import { escapeHtml } from './utils/dom.js';
 import { checkEditMode } from './edit-mode.js';
 import { updateBreadcrumb } from './map-navigator.js';
 
+const MAP_ICON_SVG =
+  '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="2.5 5 7.5 2.5 12.5 5 17.5 2.5 17.5 15 12.5 17.5 7.5 15 2.5 17.5"/><line x1="7.5" y1="2.5" x2="7.5" y2="15"/><line x1="12.5" y1="5" x2="12.5" y2="17.5"/></svg>';
+
+const ASSET_ICON_SVG =
+  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+
+/**
+ * Escapes `text` and wraps case-insensitive matches of `query` in `<mark>`.
+ * 100% XSS-safe: escaping runs on every segment outside and inside `<mark>`.
+ *
+ * @param {unknown} text
+ * @param {string} query
+ * @returns {string}
+ */
+export function highlightMatch(text, query) {
+  const str = text === null || text === undefined ? '' : String(text);
+  const q = (query || '').trim();
+  if (!q) return escapeHtml(str);
+
+  const lowerStr = str.toLowerCase();
+  const lowerQ = q.toLowerCase();
+  let result = '';
+  let cursor = 0;
+
+  while (cursor < str.length) {
+    const idx = lowerStr.indexOf(lowerQ, cursor);
+    if (idx === -1) {
+      result += escapeHtml(str.slice(cursor));
+      break;
+    }
+    if (idx > cursor) {
+      result += escapeHtml(str.slice(cursor, idx));
+    }
+    result += `<mark class="fp-search-mark">${escapeHtml(str.slice(idx, idx + q.length))}</mark>`;
+    cursor = idx + q.length;
+  }
+
+  return result;
+}
+
+/**
+ * Builds grouped, XSS-safe search results HTML with SVG icons and metadata.
+ *
+ * @param {Array<Record<string, any>>} items
+ * @param {string} query
+ * @returns {string}
+ */
+export function renderSearchResultsHtml(items, query) {
+  if (!Array.isArray(items) || items.length === 0) {
+    return `<div class="fp-search-results__empty">No results found for "${escapeHtml(query)}".</div>`;
+  }
+
+  const rooms = items.filter((i) => i.type === 'room');
+  const assets = items.filter((i) => i.type !== 'room');
+  let html = '';
+
+  if (rooms.length > 0) {
+    html += `<div class="fp-search-results__section">Maps (${rooms.length})</div>`;
+    html += rooms
+      .map((item) => {
+        const location = [item.building_name, item.floor_name].filter(Boolean).map(escapeHtml).join(' › ');
+        return `
+          <div class="fp-search-results__item" data-type="room" data-room-id="${escapeHtml(item.room_id)}" data-b="${escapeHtml(item.building_name)}" data-f="${escapeHtml(item.floor_name)}" data-r="${escapeHtml(item.room_name)}">
+            <span class="fp-search-results__icon fp-search-results__icon--room">${MAP_ICON_SVG}</span>
+            <div class="fp-search-results__content">
+              <div class="fp-search-results__top">
+                <span class="fp-search-results__name">${highlightMatch(item.room_name, query)}</span>
+                <span class="fp-search-results__tag">Map</span>
+              </div>
+              ${location ? `<div class="fp-search-results__location">${location}</div>` : ''}
+            </div>
+          </div>`;
+      })
+      .join('');
+  }
+
+  if (assets.length > 0) {
+    html += `<div class="fp-search-results__section">IT Assets (${assets.length})</div>`;
+    html += assets
+      .map((item) => {
+        const isMapped = Boolean(item.room_id) && item.room_id !== 'null';
+        const location = isMapped
+          ? [item.building_name, item.floor_name, item.room_name].filter(Boolean).map(escapeHtml).join(' › ')
+          : '';
+        const metaParts = [];
+        if (item.ip) metaParts.push(`<span class="fp-search-results__meta-pill">${highlightMatch(item.ip, query)}</span>`);
+        if (item.username || item.user) {
+          metaParts.push(`<span class="fp-search-results__meta-text">${highlightMatch(item.username || item.user, query)}</span>`);
+        }
+
+        return `
+          <div class="fp-search-results__item" data-type="asset" data-asset-id="${escapeHtml(item.asset_id)}" data-hw-id="${escapeHtml(item.hardware_id)}" data-room-id="${escapeHtml(item.room_id)}" data-r="${escapeHtml(item.room_name)}" data-b="${escapeHtml(item.building_name)}" data-f="${escapeHtml(item.floor_name)}" data-mapped="${isMapped}">
+            <span class="fp-search-results__icon fp-search-results__icon--asset">${ASSET_ICON_SVG}</span>
+            <div class="fp-search-results__content">
+              <div class="fp-search-results__top">
+                <span class="fp-search-results__name">${highlightMatch(item.hardware_name, query)}</span>
+                ${
+                  isMapped
+                    ? metaParts.join('')
+                    : '<span class="fp-search-results__tag fp-search-results__tag--warn">Unmapped</span>'
+                }
+              </div>
+              <div class="fp-search-results__location">
+                ${isMapped ? location : metaParts.length > 0 ? metaParts.join(' · ') : 'Not placed on any floorplan'}
+              </div>
+            </div>
+          </div>`;
+      })
+      .join('');
+  }
+
+  return html;
+}
+
 export function bindSearch() {
   const input = document.getElementById('search-input');
   const btn = document.getElementById('search-btn');
+  const clearBtn = document.getElementById('search-clear-btn');
   const results = document.getElementById('search-results');
   let selectedIndex = -1;
+
+  function syncClearButton() {
+    if (!clearBtn || !input) return;
+    clearBtn.style.display = input.value.length > 0 ? 'inline-flex' : 'none';
+  }
+
+  function closeResults() {
+    results?.classList.remove('visible');
+    selectedIndex = -1;
+  }
 
   async function doSearch() {
     const q = input.value.trim();
     if (!q) {
-      results.classList.remove('visible');
-      selectedIndex = -1;
+      closeResults();
       return;
     }
 
@@ -24,86 +148,62 @@ export function bindSearch() {
       const items = res.data || [];
       selectedIndex = -1;
 
-      if (items.length === 0) {
-        results.innerHTML = '<div class="fp-search-results__empty">No results.</div>';
-      } else {
-        results.innerHTML = items
-          .map((item) => {
-            if (item.type === 'room') {
-              return `
-              <div class="fp-search-results__item" data-type="room" data-room-id="${escapeHtml(item.room_id)}" data-b="${escapeHtml(item.building_name)}" data-f="${escapeHtml(item.floor_name)}" data-r="${escapeHtml(item.room_name)}">
-                <span class="fp-search-results__name">🗺️ Map: ${escapeHtml(item.room_name)}</span>
-                <span class="fp-search-results__location">📍 ${escapeHtml(item.building_name)} › ${escapeHtml(item.floor_name)}</span>
-              </div>
-            `;
+      results.innerHTML = renderSearchResultsHtml(items, q);
+
+      results.querySelectorAll('.fp-search-results__item').forEach((el) => {
+        el.addEventListener('click', async () => {
+          if (!(await checkEditMode())) return;
+
+          const roomId = el.dataset.roomId || el.dataset.rId;
+          const roomName = el.dataset.r;
+
+          if (el.dataset.type === 'room') {
+            updateBreadcrumb(el.dataset.b, el.dataset.f, roomName);
+            notify(`Switched to map: ${roomName}`);
+
+            api(`get_room.php?id=${roomId}`)
+              .then((json) => {
+                if (json.status === 'success') {
+                  import('./renderer.js').then(({ loadMapData }) => loadMapData(json.data));
+                }
+              })
+              .catch(() => {
+                notify(`No data found for "${roomName}". Loading empty map.`, 'warning');
+                import('./renderer.js').then(({ loadMapData }) => {
+                  loadMapData({ floor_zones: [], walls: [], doors: [], furniture: [], assets: [] });
+                });
+              });
+          } else {
+            const isMapped = el.dataset.mapped === 'true';
+            if (!isMapped) {
+              closeResults();
+              input.value = '';
+              syncClearButton();
+              notify('This asset has not been mapped to any floorplan yet.', 'warning');
+
+              const panel = document.getElementById('assets-catalog-panel');
+              if (panel) {
+                panel.style.display = 'flex';
+                import('./assets-catalog.js').then(({ fetchUnmappedAssets, renderAssetsCatalog }) => {
+                  fetchUnmappedAssets().then(() => renderAssetsCatalog());
+                });
+              }
+              return;
             }
 
-            const isMapped = Boolean(item.room_id) && item.room_id !== 'null';
-            const locText = isMapped
-              ? `📍 ${escapeHtml(item.building_name)} › ${escapeHtml(item.floor_name)} › ${escapeHtml(item.room_name)}`
-              : '📍 (Unmapped)';
+            const assetId = el.dataset.assetId;
+            updateBreadcrumb(el.dataset.b, el.dataset.f, roomName);
+            notify(`Focusing asset in ${roomName}...`);
 
-            return `
-              <div class="fp-search-results__item" data-type="asset" data-asset-id="${escapeHtml(item.asset_id)}" data-hw-id="${escapeHtml(item.hardware_id)}" data-room-id="${escapeHtml(item.room_id)}" data-r="${escapeHtml(item.room_name)}" data-b="${escapeHtml(item.building_name)}" data-f="${escapeHtml(item.floor_name)}" data-mapped="${isMapped}">
-                <span class="fp-search-results__name">💻 ${escapeHtml(item.hardware_name)} — ${escapeHtml(item.ip || '—')}</span>
-                <span class="fp-search-results__location">${locText}</span>
-              </div>
-            `;
-          })
-          .join('');
-
-        results.querySelectorAll('.fp-search-results__item').forEach((el) => {
-          el.addEventListener('click', async () => {
-            if (!(await checkEditMode())) return;
-
-            const roomId = el.dataset.roomId || el.dataset.rId;
-            const roomName = el.dataset.r;
-
-            if (el.dataset.type === 'room') {
-              updateBreadcrumb(el.dataset.b, el.dataset.f, roomName);
-              notify(`Switched to map: ${roomName}`);
-
-              api(`get_room.php?id=${roomId}`)
-                .then((json) => {
-                  if (json.status === 'success') {
-                    import('./renderer.js').then(({ loadMapData }) => loadMapData(json.data));
-                  }
-                })
-                .catch(() => {
-                  notify(`No data found for "${roomName}". Loading empty map.`, 'warning');
+            api(`get_room.php?id=${roomId}`)
+              .then((json) => {
+                if (json.status === 'success') {
                   import('./renderer.js').then(({ loadMapData }) => {
-                    loadMapData({ floor_zones: [], walls: [], doors: [], furniture: [], assets: [] });
-                  });
-                });
-            } else {
-              const isMapped = el.dataset.mapped === 'true';
-              if (!isMapped) {
-                results.classList.remove('visible');
-                input.value = '';
-                notify('This asset has not been mapped to any floorplan yet.', 'warning');
+                    loadMapData(json.data);
 
-                const panel = document.getElementById('assets-catalog-panel');
-                if (panel) {
-                  panel.style.display = 'flex';
-                  import('./assets-catalog.js').then(({ fetchUnmappedAssets, renderAssetsCatalog }) => {
-                    fetchUnmappedAssets().then(() => renderAssetsCatalog());
-                  });
-                }
-                return;
-              }
-
-              const assetId = el.dataset.assetId;
-              updateBreadcrumb(el.dataset.b, el.dataset.f, roomName);
-              notify(`Loading map and focusing: ${el.dataset.hwId}`);
-
-              api(`get_room.php?id=${roomId}`)
-                .then((json) => {
-                  if (json.status === 'success') {
-                    import('./renderer.js').then(({ loadMapData }) => {
-                      loadMapData(json.data);
-
-                      setTimeout(() => {
-                        import('./engine.js').then(({ getLayerFurniture, getTransformer }) => {
+                    setTimeout(() => {
+                      Promise.all([import('./engine.js'), import('./explorer.js')]).then(
+                        ([{ getLayerFurniture, focusNode }, { selectNodeById }]) => {
                           const hwId = el.dataset.hwId;
                           const furnitureLayer = getLayerFurniture();
                           const group = furnitureLayer.getChildren().find((node) => {
@@ -119,45 +219,44 @@ export function bindSearch() {
                           });
 
                           if (group) {
+                            focusNode(group);
+                            selectNodeById(group.id());
+
                             const pulse = new Konva.Circle({
                               x: group.x(),
                               y: group.y(),
-                              radius: 30,
+                              radius: 28,
                               stroke: '#961B7E',
-                              strokeWidth: 2,
+                              strokeWidth: 2.5,
                               opacity: 1,
+                              listening: false,
                             });
                             furnitureLayer.add(pulse);
                             new Konva.Tween({
                               node: pulse,
-                              duration: 1,
-                              radius: 100,
+                              duration: 0.9,
+                              radius: 95,
                               opacity: 0,
                               onFinish: () => pulse.destroy(),
                             }).play();
-
-                            const tr = getTransformer();
-                            tr.nodes([group]);
-                            tr.getLayer().batchDraw();
-                          } else {
-                            console.warn('Searched asset not found in Konva layer. hwId:', hwId, 'assetId:', assetId);
                           }
-                        });
-                      }, 200);
-                    });
-                  }
-                })
-                .catch(() => {
-                  notify(`No map found for asset "${el.dataset.hwId}".`, 'warning');
-                  import('./renderer.js').then(({ loadMapData }) => {
-                    loadMapData({ floor_zones: [], walls: [], doors: [], furniture: [], assets: [] });
+                        }
+                      );
+                    }, 300);
                   });
+                }
+              })
+              .catch(() => {
+                notify(`No map found for asset "${el.dataset.hwId}".`, 'warning');
+                import('./renderer.js').then(({ loadMapData }) => {
+                  loadMapData({ floor_zones: [], walls: [], doors: [], furniture: [], assets: [] });
                 });
-            }
-            results.classList.remove('visible');
-          });
+              });
+          }
+          closeResults();
         });
-      }
+      });
+
       results.classList.add('visible');
     } catch (e) {
       console.warn('Search API failed', e);
@@ -166,11 +265,25 @@ export function bindSearch() {
 
   let searchTimeout;
   input?.addEventListener('input', () => {
+    syncClearButton();
     clearTimeout(searchTimeout);
-    searchTimeout = setTimeout(doSearch, 300);
+    searchTimeout = setTimeout(doSearch, 250);
+  });
+
+  clearBtn?.addEventListener('click', () => {
+    input.value = '';
+    syncClearButton();
+    closeResults();
+    input.focus();
   });
 
   input?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeResults();
+      input.blur();
+      return;
+    }
+
     if (!results.classList.contains('visible')) return;
 
     const items = Array.from(results.querySelectorAll('.fp-search-results__item'));
@@ -234,8 +347,8 @@ export function bindSearch() {
   });
 
   document.addEventListener('click', (e) => {
-    if (results?.classList.contains('visible') && !results.contains(e.target) && e.target !== input && e.target !== btn) {
-      results.classList.remove('visible');
+    if (results?.classList.contains('visible') && !results.contains(e.target) && e.target !== input && e.target !== btn && e.target !== clearBtn) {
+      closeResults();
     }
   });
 }

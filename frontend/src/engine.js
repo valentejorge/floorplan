@@ -532,6 +532,30 @@ export function animateMapEntrance() {
 
 let preZoomState = null;
 
+export function focusNode(node) {
+  if (!stage || !node) return;
+  const nodeAbsPos = node.getAbsolutePosition();
+  const safe = getSafeArea();
+  const targetScale = Math.min(Math.max(stage.scaleX(), 1.5), 2.2);
+
+  const centerX = safe.x + safe.width / 2;
+  const centerY = safe.y + safe.height / 2;
+
+  const nodeLocalX = (nodeAbsPos.x - stage.x()) / stage.scaleX();
+  const nodeLocalY = (nodeAbsPos.y - stage.y()) / stage.scaleY();
+
+  new Konva.Tween({
+    node: stage,
+    duration: 0.45,
+    scaleX: targetScale,
+    scaleY: targetScale,
+    x: centerX - nodeLocalX * targetScale,
+    y: centerY - nodeLocalY * targetScale,
+    easing: Konva.Easings.StrongEaseOut,
+    onUpdate: () => stage.batchDraw(),
+  }).play();
+}
+
 export function zoomToNode(node) {
   preZoomState = {
     x: stage.x(),

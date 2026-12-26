@@ -93,6 +93,8 @@ export function adaptResponse(endpoint, json) {
       floor_name: a.floor_name || '',
       hardware_name: a.name || 'Unknown',
       ip: a.ip || '',
+      mac: a.mac || '',
+      username: a.username || '',
     }));
 
     const rooms = (json?.results?.rooms || []).map((r) => ({

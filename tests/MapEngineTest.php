@@ -422,10 +422,13 @@ class MapEngineTest extends TestCase
             ],
         ]);
 
-        // Search by hostname
+        // Search by hostname (must also return IP, MAC, and username)
         $byName = $this->engine->searchAsset('SRV-DC');
         $this->assertNotEmpty($byName['results']['assets']);
         $this->assertSame('SRV-DC-01', $byName['results']['assets'][0]['name']);
+        $this->assertSame('192.168.10.5', $byName['results']['assets'][0]['ip']);
+        $this->assertSame('AA:BB:CC:DD:EE:01', $byName['results']['assets'][0]['mac']);
+        $this->assertSame('admin', $byName['results']['assets'][0]['username']);
         $this->assertSame('Data Center Alpha', $byName['results']['assets'][0]['room_name']);
 
         // Search by IP
@@ -436,6 +439,11 @@ class MapEngineTest extends TestCase
         // Search by MAC
         $byMac = $this->engine->searchAsset('EE:01');
         $this->assertNotEmpty($byMac['results']['assets']);
+
+        // Search by Username
+        $byUser = $this->engine->searchAsset('jorge.silva');
+        $this->assertNotEmpty($byUser['results']['assets']);
+        $this->assertSame('WS-DEV-042', $byUser['results']['assets'][0]['name']);
 
         // Search by Room name
         $byRoom = $this->engine->searchAsset('Alpha');
