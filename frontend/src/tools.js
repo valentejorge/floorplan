@@ -257,6 +257,37 @@ export function bindToolsToStage() {
     }
   });
 }
+
+export function alignSelectedNodes(direction) {
+  const tr = getTransformer();
+  const nodes = tr.nodes();
+  if (!nodes || nodes.length <= 1) return;
+
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  nodes.forEach(node => {
+    const x = node.x();
+    const y = node.y();
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  });
+
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+
+  nodes.forEach(node => {
+    if (direction === 'left') node.x(minX);
+    else if (direction === 'right') node.x(maxX);
+    else if (direction === 'center') node.x(centerX);
+    else if (direction === 'top') node.y(minY);
+    else if (direction === 'bottom') node.y(maxY);
+    else if (direction === 'middle') node.y(centerY);
+  });
+
+  tr.getLayer()?.batchDraw();
+  import('./history.js').then(({ commitHistory }) => commitHistory());
+}
 export function handleStageMouseDown(e) {
   // Ignore if clicking on a transformer anchor
   if (e.target.getParent()?.className === 'Transformer') return;

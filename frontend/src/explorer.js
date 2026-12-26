@@ -132,7 +132,10 @@ export function refreshExplorer() {
 
       mappedAssets.forEach(({ asset, parentGroup }) => {
         const item = document.createElement('div');
-        item.className = 'fp-explorer__item';
+        const hwId = typeof asset === 'object' ? (asset.hardware_id || asset.id) : asset;
+        item.className = 'fp-explorer__item' + (parentGroup.id() === selectedNodeId ? ' selected' : '');
+        item.dataset.hwId = hwId;
+        item.dataset.id = parentGroup.id();
         
         const hwName = typeof asset === 'object' ? (asset.hardware_name || 'Unknown') : `ID: ${asset}`;
         const type = typeof asset === 'object' ? (asset.type || 'ASSET') : 'ASSET';
@@ -246,6 +249,16 @@ export function refreshExplorer() {
               </svg>
             </button>
             ` : ''}
+            <button class="fp-layer-btn-up" title="Bring Forward">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="18 15 12 9 6 15"></polyline>
+              </svg>
+            </button>
+            <button class="fp-layer-btn-down" title="Send Backward">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
             <button class="fp-layer-btn-rename" title="Rename Item">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -350,6 +363,26 @@ export function refreshExplorer() {
             return;
           }
 
+          // Move Layer Up
+          if (e.target.closest('.fp-layer-btn-up')) {
+            e.stopPropagation();
+            node.moveUp();
+            node.getLayer()?.batchDraw();
+            refreshExplorer();
+            import('./history.js').then(({ commitHistory }) => commitHistory());
+            return;
+          }
+
+          // Move Layer Down
+          if (e.target.closest('.fp-layer-btn-down')) {
+            e.stopPropagation();
+            node.moveDown();
+            node.getLayer()?.batchDraw();
+            refreshExplorer();
+            import('./history.js').then(({ commitHistory }) => commitHistory());
+            return;
+          }
+
           // Configure button clicked
           if (e.target.closest('.fp-layer-btn-edit')) {
             e.stopPropagation();
@@ -418,19 +451,25 @@ export function selectNodeById(nodeId) {
     if (onSelectCallback) onSelectCallback(node);
   }
 
-  // Highlight item in Layers Tree and scroll into view
-  const layersBody = document.getElementById('layers-body');
-  if (layersBody) {
-    const items = layersBody.querySelectorAll('.fp-explorer__item');
+  // Highlight item in Layers Tree & Explorer list and scroll into view
+  const updateListSelection = (container) => {
+    if (!container) return;
+    const items = container.querySelectorAll('.fp-explorer__item');
     items.forEach(el => {
-      if (el.dataset.id === nodeId) {
+      const data = node ? (node.getAttr('entityData') || node.getAttr('assetData') || {}) : {};
+      const hwId = data.assigned_hardware?.[0]?.hardware_id || data.hardware_id || data.id;
+      const isSelected = (nodeId && el.dataset.id === nodeId) || (hwId && String(el.dataset.hwId) === String(hwId));
+      if (isSelected) {
         el.classList.add('selected');
         el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       } else {
         el.classList.remove('selected');
       }
     });
-  }
+  };
+
+  updateListSelection(document.getElementById('layers-body'));
+  updateListSelection(document.getElementById('explorer-body'));
 }
 
 /**
@@ -450,6 +489,10 @@ export function clearSelection() {
   if (layersBody) {
     layersBody.querySelectorAll('.fp-explorer__item.selected').forEach(el => el.classList.remove('selected'));
   }
+  const explorerBody = document.getElementById('explorer-body');
+  if (explorerBody) {
+    explorerBody.querySelectorAll('.fp-explorer__item.selected').forEach(el => el.classList.remove('selected'));
+  }
 }
 
 export function getSelectedNodeId() {
@@ -465,10 +508,12 @@ export function renderHostDetails(hw, panel) {
 
   if (!hw) {
     panel.classList.add('is-hidden');
+    panel.style.display = 'none';
     panel.innerHTML = '';
     return;
   }
   panel.classList.remove('is-hidden');
+  panel.style.display = 'block';
 
   const hostname = hw.hardware_name || hw.name || hw.hostname || 'Unknown';
   const description = hw.description || hw.meta?.description || hw.osname || 'N/A';
@@ -489,7 +534,7 @@ export function renderHostDetails(hw, panel) {
       </table>
       ${systemId ? `
       <div class="fp-props-actions">
-        <a href="/index.php?function=computer&head=1&systemid=${systemId}" target="_blank" class="fp-btn fp-btn--primary fp-btn--sm fp-full-w">
+        <a href="/ocsreports/index.php?function=computer&head=1&systemid=${systemId}" target="_blank" class="fp-btn fp-btn--primary fp-btn--sm fp-full-w">
           View in OCS Inventory
         </a>
       </div>` : ''}
@@ -655,7 +700,7 @@ window.openAssetMicroEdit = async function(node) {
   zoomToNode(node);
   
   renderAssignedHardware(data);
-  
+  modal.style.display = 'flex';
   modal.classList.add('visible');
 };
 
@@ -775,7 +820,11 @@ async function liveUpdateNode() {
   if (el) el.addEventListener('change', liveUpdateNode);
 });
 
-// Cancel
+// Close & Cancel
+document.getElementById('asset-edit-close')?.addEventListener('click', () => {
+  document.getElementById('asset-edit-cancel')?.click();
+});
+
 document.getElementById('asset-edit-cancel')?.addEventListener('click', async () => {
   if (currentMicroEditNode && microEditBackupState) {
     currentMicroEditNode.setAttr('entityData', microEditBackupState);
@@ -806,7 +855,11 @@ document.getElementById('asset-edit-save')?.addEventListener('click', async () =
 });
 
 async function closeModal() {
-  document.getElementById('asset-edit-modal')?.classList.remove('visible');
+  const modal = document.getElementById('asset-edit-modal');
+  if (modal) {
+    modal.classList.remove('visible');
+    modal.style.display = 'none';
+  }
   if (currentMicroEditNode) {
     let bbox = currentMicroEditNode.findOne('.edit-bbox');
     if (bbox) {

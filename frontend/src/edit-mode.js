@@ -1,5 +1,5 @@
 import { notify } from './notify.js';
-import { refreshExplorer } from './explorer.js';
+import { refreshExplorer, renderHostDetails } from './explorer.js';
 
 export function checkEditMode() {
   return new Promise((resolve) => {
@@ -43,40 +43,16 @@ window.checkEditMode = checkEditMode;
 export function handleAssetSelect(assetData) {
   const panel = document.getElementById('properties-panel');
   if (!panel) return;
-  
-  if (!assetData) {
-    panel.classList.add('is-hidden');
-    panel.innerHTML = '';
-    return;
-  }
-  panel.classList.remove('is-hidden');
-
-  const mac = assetData.mac || `00:1A:2B:3C:4D:${assetData.hardware_id.toString().substring(0,2)}`;
-  const user = assetData.user || (assetData.type === 'desktop' ? 'jorge.silva' : 'system');
-  const desc = assetData.description || `Equipamento ${assetData.type} padrão`;
-  const dotColor = assetData.status === 'offline' ? '#e53e3e' : assetData.status === 'warning' ? '#d69e2e' : '#5cb85c';
-
-  panel.innerHTML = `
-    <div class="fp-properties__title">Properties</div>
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:12px;font-weight:600;color:var(--fp-text);">
-      <div style="width:8px;height:8px;border-radius:50%;background:${dotColor};box-shadow:0 0 8px ${dotColor}80;"></div>
-      ${assetData.hardware_name}
-    </div>
-    <div class="fp-properties__row"><span>ID</span><span>${assetData.hardware_id}</span></div>
-    <div class="fp-properties__row"><span>Type</span><span style="text-transform:uppercase;">${assetData.type}</span></div>
-    <div class="fp-properties__row"><span>IP</span><span>${assetData.ip || '—'}</span></div>
-    <div class="fp-properties__row"><span>MAC</span><span>${mac}</span></div>
-    <div class="fp-properties__row"><span>User</span><span>${user}</span></div>
-    <div class="fp-properties__row"><span>Details</span><span title="${desc}" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${desc}</span></div>
-  `;
+  renderHostDetails(assetData, panel);
 
   // Update selection in explorer list
   const explorerBody = document.getElementById('explorer-body');
   if (explorerBody) {
     explorerBody.querySelectorAll('.fp-explorer__item').forEach(el => {
-      if (String(el.dataset.hwId) === String(assetData.hardware_id)) {
+      const hwId = assetData?.hardware_id || assetData?.id;
+      if (hwId && String(el.dataset.hwId) === String(hwId)) {
         el.classList.add('selected');
-        el.scrollIntoView({ block: 'nearest' });
+        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       } else {
         el.classList.remove('selected');
       }
@@ -192,7 +168,10 @@ export function bindModeToggle() {
 
       // Close layout config modal if open
       const assetEditModal = document.getElementById('asset-edit-modal');
-      if (assetEditModal) assetEditModal.classList.remove('visible');
+      if (assetEditModal) {
+        assetEditModal.classList.remove('visible');
+        assetEditModal.style.display = 'none';
+      }
 
       // Clear selection
       import('./explorer.js').then(({ clearSelection }) => clearSelection());
@@ -206,14 +185,10 @@ export function bindModeToggle() {
       });
     }
     
-    // Animate stage to safe area first
-    const { panToSafeArea, setEngineEditMode } = await import('./engine.js');
-    await panToSafeArea();
-    
-    // Now that animation is done, we can do the heavy DOM/Cache blocking operations
+    // Animate stage alignment to safe area and zoom fit when entering/exiting edit mode
+    const { zoomFit, setEngineEditMode } = await import('./engine.js');
+    zoomFit(true);
     setEngineEditMode(mode === 'edit');
-    
-
   }
 
   btnEdit.addEventListener('click', () => setMode('edit'));

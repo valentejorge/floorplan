@@ -60,23 +60,38 @@ export function loadMapData(data, isInitial = true) {
   // 2. Render Walls
   if (architecture.walls) {
     architecture.walls.forEach(wall => {
-      let strokeColor = '#2d3748';
-      let strokeWidth = 8;
+      let strokeColor = '#1e293b';
+      let strokeWidth = 10;
       let opacity = 1;
+      let dash = [];
+      let shadowColor = 'rgba(15, 23, 42, 0.35)';
+      let shadowBlur = 18;
+      let shadowOffsetX = 6;
+      let shadowOffsetY = 8;
 
       if (wall.wallType === 'interior') {
-        strokeColor = '#a0aec0';
-        strokeWidth = 4;
+        strokeColor = '#64748b';
+        strokeWidth = 5;
+        shadowBlur = 10;
+        shadowOffsetX = 3;
+        shadowOffsetY = 4;
+        shadowColor = 'rgba(15, 23, 42, 0.2)';
       } else if (wall.wallType === 'glass') {
-        strokeColor = '#63b3ed';
-        strokeWidth = 3;
-        opacity = 0.7;
+        strokeColor = 'rgba(56, 189, 248, 0.95)';
+        strokeWidth = 4;
+        dash = [10, 6];
+        opacity = 0.85;
+        shadowColor = 'rgba(56, 189, 248, 0.4)';
+        shadowBlur = 8;
+        shadowOffsetX = 2;
+        shadowOffsetY = 3;
       }
 
       const line = new Konva.Line({
         points: wall.points,
         stroke: strokeColor,
         strokeWidth: strokeWidth,
+        dash: dash,
         lineCap: 'round',
         lineJoin: 'round',
         opacity: opacity,
@@ -86,11 +101,10 @@ export function loadMapData(data, isInitial = true) {
         listening: false,
         scaleX: wall.scaleX || 1,
         scaleY: wall.scaleY || 1,
-        shadowColor: 'rgba(15, 23, 42, 1)',
-        shadowBlur: 16,
-        shadowOffsetX: 8,
-        shadowOffsetY: 12,
-        shadowOpacity: 0.25,
+        shadowColor: shadowColor,
+        shadowBlur: shadowBlur,
+        shadowOffsetX: shadowOffsetX,
+        shadowOffsetY: shadowOffsetY,
         shadowEnabled: true
       });
       line.setAttr('entityData', { id: wall.id, name: wall.name || 'Wall', wallType: wall.wallType, layer: 'architecture' });

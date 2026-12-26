@@ -200,11 +200,21 @@ export function initEngine(containerId) {
   stage.add(overlayLayer);
 
   // Resize event
-  window.addEventListener('resize', () => {
-    stage.width(container.clientWidth);
-    stage.height(container.clientHeight);
-    stage.batchDraw();
-  });
+  const handleResize = () => {
+    if (container.clientWidth > 0 && container.clientHeight > 0) {
+      if (stage.width() !== container.clientWidth || stage.height() !== container.clientHeight) {
+        stage.width(container.clientWidth);
+        stage.height(container.clientHeight);
+        stage.batchDraw();
+      }
+    }
+  };
+
+  window.addEventListener('resize', handleResize);
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(handleResize);
+    ro.observe(container);
+  }
 
   // Wheel Zoom Mathematics
   stage.on('wheel', (e) => {
@@ -307,33 +317,35 @@ export function getMapBoundingBox() {
 function getSafeArea() {
   const isEditing = document.getElementById('main-layout')?.classList.contains('is-editing');
   
-  const w = stage.width();
-  const h = stage.height();
+  const w = stage ? stage.width() : 1200;
+  const h = stage ? stage.height() : 800;
   
-  const topOffset = 64; // Breadcrumb + Top margin
   const margin = 16;
-  const explorerW = 240 + margin * 2;
-  const toolbarW = 48 + margin * 2;
+  const topOffset = 80; // Generous clearance for breadcrumb (16px top + 38px height + 26px gap)
+  const explorerW = 240 + margin; // 256px
   
   let safeX, safeY, safeW, safeH;
   
-  safeY = topOffset;
-  safeH = h - topOffset - margin;
-  
   if (isEditing) {
-    // Both left and right sidebars are open
-    safeX = explorerW;
-    safeW = w - (explorerW * 2) - margin;
-    // Toolbar is at bottom
-    const toolbarH = 48 + margin;
-    safeH = h - topOffset - margin - toolbarH;
-  } else {
-    // Only left sidebar (IT assets) is open
-    safeX = explorerW;
+    // Edit Mode: Explorer is on the RIGHT, bottom toolbar is at bottom
+    safeX = margin;
     safeW = w - explorerW - margin;
+    safeY = topOffset;
+    safeH = h - topOffset - 64;
+  } else {
+    // View Mode: Explorer is on the LEFT
+    safeX = explorerW + margin;
+    safeW = w - safeX - margin;
+    safeY = topOffset;
+    safeH = h - topOffset - margin;
   }
   
-  return { x: safeX, y: safeY, width: safeW, height: safeH };
+  return {
+    x: Math.max(10, safeX),
+    y: Math.max(10, safeY),
+    width: Math.max(100, safeW),
+    height: Math.max(100, safeH)
+  };
 }
 
 
@@ -356,7 +368,7 @@ export function zoomFit(animate = true) {
   const safe = getSafeArea();
   const bbox = getMapBoundingBox();
   
-  const padding = 0.95;
+  const padding = 0.88;
   const scaleX = (safe.width * padding) / bbox.width;
   const scaleY = (safe.height * padding) / bbox.height;
   
@@ -484,12 +496,20 @@ function animateStage(newScale, newX, newY, onFinish) {
 }
 
 export function animateMapEntrance() {
+  const container = document.getElementById('floorplan-container');
+  if (container && stage) {
+    if (container.clientWidth > 0 && container.clientHeight > 0) {
+      stage.width(container.clientWidth);
+      stage.height(container.clientHeight);
+    }
+  }
+
   const safe = getSafeArea();
   const bbox = getMapBoundingBox();
   
-  const padding = 0.95;
-  const scaleX = (safe.width * padding) / bbox.width;
-  const scaleY = (safe.height * padding) / bbox.height;
+  const padding = 0.88;
+  const scaleX = (safe.width * padding) / (bbox.width || 1);
+  const scaleY = (safe.height * padding) / (bbox.height || 1);
   
   let newScale = Math.min(scaleX, scaleY);
   newScale = Math.max(MIN_SCALE, Math.min(newScale, MAX_SCALE));
@@ -497,30 +517,17 @@ export function animateMapEntrance() {
   const newX = safe.x + (safe.width - bbox.width * newScale) / 2 - bbox.x * newScale;
   const newY = safe.y + (safe.height - bbox.height * newScale) / 2 - bbox.y * newScale;
   
-  // Start map slightly lower and zoomed out
-  stage.scale({ x: newScale * 0.9, y: newScale * 0.9 });
-  stage.position({ x: newX, y: newY + 50 });
-  
-  // Using native HTML Canvas Opacity for entrance
-  const container = stage.container();
-  container.style.opacity = '0';
-  container.style.transition = 'opacity 0.6s ease-out';
-  
-  // Force reflow
-  container.offsetHeight;
-  container.style.opacity = '1';
-  
-  // Animate position and scale to fit
-  new Konva.Tween({
-    node: stage,
-    duration: 0.8,
-    scaleX: newScale,
-    scaleY: newScale,
-    x: newX,
-    y: newY,
-    easing: Konva.Easings.StrongEaseOut,
-    onUpdate: () => stage.batchDraw()
-  }).play();
+  stage.scale({ x: newScale, y: newScale });
+  stage.position({ x: newX, y: newY });
+  stage.batchDraw();
+
+  const stageContainer = stage.container();
+  if (stageContainer) {
+    stageContainer.style.opacity = '0';
+    stageContainer.style.transition = 'opacity 0.4s ease-out';
+    void stageContainer.offsetHeight;
+    stageContainer.style.opacity = '1';
+  }
 }
 
 let preZoomState = null;

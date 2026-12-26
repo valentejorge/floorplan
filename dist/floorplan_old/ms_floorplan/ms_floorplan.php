@@ -17,7 +17,7 @@ if (file_exists($css_file_path)) {
 }
 ?>
 </style>
-<div id="floorplan-root" style="height: calc(100vh - 120px); position: relative; display: flex; flex-direction: column;">
+<div id="floorplan-root" style="height: calc(100vh - 90px); width: 100%; min-height: 500px; position: relative; display: flex; flex-direction: column; overflow: hidden; margin-bottom: 12px;">
   <!-- OCS Plugin Container -->
     <!-- ── Topbar ──────────────────────────────────────────────── -->
     <header class="fp-topbar">
@@ -215,79 +215,81 @@ if (file_exists($css_file_path)) {
         </div>
 
         <!-- Asset Micro-Edit Panel (Overlays the explorer) -->
-        <div id="asset-edit-modal" class="fp-asset-edit-panel">
-          <div class="fp-asset-edit__title" style="font-weight:600;font-size:14px;margin-bottom:16px;">Layout Configuration</div>
-          
-          <div class="fp-form-group">
-            <label>Table</label>
-            <select id="asset-edit-table" class="fp-select">
-              <option value="none">None</option>
-              <option value="desk_small">Small Desk</option>
-              <option value="desk_straight">Straight Desk</option>
-              <option value="desk_l">L-Desk</option>
-              <option value="desk_round">Round Table</option>
-              <option value="rack_cabinet">Server Rack</option>
-            </select>
+        <div id="asset-edit-modal" class="fp-overlay-panel fp-asset-edit-panel" style="display:none;">
+          <div class="fp-panel-header fp-explorer__header">
+            <h3 class="fp-panel-title">Layout Configuration</h3>
+            <button id="asset-edit-close" class="fp-panel-close" title="Close Panel">&times;</button>
           </div>
-          
-          <div class="fp-form-group">
-            <label>Device</label>
-            <select id="asset-edit-device" class="fp-select">
-              <option value="none">None</option>
-              <option value="desktop_single">Desktop (1 Monitor)</option>
-              <option value="desktop_dual">Desktop (2 Monitors)</option>
-              <option value="laptop">Laptop</option>
-              <option value="server_unit">Server 1U</option>
-              <option value="switch_unit">Switch</option>
-              <option value="printer_unit">Printer</option>
-              <option value="monitor_wall">Wall Monitor</option>
-              <option value="conference_phone">Conference Phone</option>
-            </select>
-          </div>
-          
-          <div class="fp-form-group">
-            <label>Chair</label>
-            <select id="asset-edit-chair" class="fp-select">
-              <option value="none">None</option>
-              <option value="office_chair">Office Chair</option>
-              <option value="executive_chair">Executive Chair</option>
-              <option value="meeting_chairs_4">Meeting Chairs (x4)</option>
-            </select>
-          </div>
-
-          <div class="fp-form-group">
-            <label>Internal Rotation</label>
-            <select id="asset-edit-rotation" class="fp-select">
-              <option value="0">0º (Up)</option>
-              <option value="90">90º (Right)</option>
-              <option value="180">180º (Down)</option>
-              <option value="270">270º (Left)</option>
-            </select>
-          </div>
-
-          <div class="fp-form-group" style="margin-top: 16px; border-top: 1px solid var(--fp-border); padding-top: 12px;">
-            <label style="display:flex; justify-content:space-between;">
-              <span>Assigned IT Assets</span>
-            </label>
-            <div id="asset-edit-assigned-list" style="display:flex; flex-direction:column; gap:4px; margin-bottom: 8px;">
-              <!-- Assigned assets populated here via JS -->
+          <div class="fp-picker-body">
+            <div class="fp-form-group">
+              <label class="fp-form-label">Table</label>
+              <select id="asset-edit-table" class="fp-select">
+                <option value="none">None</option>
+                <option value="desk_small">Small Desk</option>
+                <option value="desk_straight">Straight Desk</option>
+                <option value="desk_l">L-Desk</option>
+                <option value="desk_round">Round Table</option>
+                <option value="rack_cabinet">Server Rack</option>
+              </select>
             </div>
-            <div style="display:flex; gap:4px; margin-top:8px;">
-              <button id="asset-edit-assign-btn" class="fp-btn fp-btn--outline" style="width:100%; justify-content:center;">
-                + Assign Asset
+            
+            <div class="fp-form-group">
+              <label class="fp-form-label">Device</label>
+              <select id="asset-edit-device" class="fp-select">
+                <option value="none">None</option>
+                <option value="desktop_single">Desktop (1 Monitor)</option>
+                <option value="desktop_dual">Desktop (2 Monitors)</option>
+                <option value="laptop">Laptop</option>
+                <option value="server_unit">Server 1U</option>
+                <option value="switch_unit">Switch</option>
+                <option value="printer_unit">Printer</option>
+                <option value="monitor_wall">Wall Monitor</option>
+                <option value="conference_phone">Conference Phone</option>
+              </select>
+            </div>
+            
+            <div class="fp-form-group">
+              <label class="fp-form-label">Chair</label>
+              <select id="asset-edit-chair" class="fp-select">
+                <option value="none">None</option>
+                <option value="office_chair">Office Chair</option>
+                <option value="executive_chair">Executive Chair</option>
+                <option value="meeting_chairs_4">Meeting Chairs (x4)</option>
+              </select>
+            </div>
+
+            <div class="fp-form-group">
+              <label class="fp-form-label">Internal Rotation</label>
+              <select id="asset-edit-rotation" class="fp-select">
+                <option value="0">0º (Up)</option>
+                <option value="90">90º (Right)</option>
+                <option value="180">180º (Down)</option>
+                <option value="270">270º (Left)</option>
+              </select>
+            </div>
+
+            <div class="fp-form-group" style="margin-top: 12px; border-top: 1px solid var(--fp-border, #e2e8f0); padding-top: 12px;">
+              <label class="fp-form-label" style="display:flex; justify-content:space-between;">
+                <span>Assigned IT Assets</span>
+              </label>
+              <div id="asset-edit-assigned-list" style="display:flex; flex-direction:column; gap:6px; margin-bottom: 8px;">
+                <!-- Assigned assets populated here via JS -->
+              </div>
+              <div style="display:flex; gap:4px; margin-top:8px;">
+                <button id="asset-edit-assign-btn" class="fp-btn fp-btn--outline" style="width:100%; justify-content:center;">
+                  + Assign Asset
+                </button>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:8px; margin-top:20px; margin-bottom:12px;">
+              <button class="fp-btn fp-btn--outline" id="asset-edit-cancel" style="flex:1;">
+                Cancel
+              </button>
+              <button class="fp-btn fp-btn--primary" id="asset-edit-save" style="flex:1;">
+                Save
               </button>
             </div>
-          </div>
-
-          <div style="display:flex;gap:8px;margin-top:24px;">
-            <button class="fp-btn fp-btn--outline" id="asset-edit-cancel" style="flex:1;">
-              <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-              Cancel
-            </button>
-            <button class="fp-btn fp-btn--primary" id="asset-edit-save" style="flex:1;">
-              <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-              Save
-            </button>
           </div>
         </div>
       </aside>
