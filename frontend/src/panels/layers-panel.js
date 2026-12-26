@@ -5,10 +5,18 @@
 import { getTransformer } from '../engine.js';
 import { commitHistory } from '../history.js';
 import { escapeHtml } from '../utils/dom.js';
+import { isNodeLocked, setNodeLocked } from '../tools/selection-tools.js';
 
-function buildActionsMarkup(isFurniture) {
+function buildActionsMarkup(isFurniture, locked) {
   return `
-    <div class="fp-layer-actions">
+    <div class="fp-layer-actions ${locked ? 'is-locked-visible' : ''}">
+      <button type="button" class="fp-layer-btn-lock ${locked ? 'is-locked' : ''}" title="${locked ? 'Unlock Layer' : 'Lock Layer'}">
+        ${
+          locked
+            ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>'
+            : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>'
+        }
+      </button>
       ${
         isFurniture
           ? `
@@ -108,14 +116,15 @@ export function renderLayersTree(layersBody, {
       const displayName = resolveDisplayName(node, data, label);
       const isFurniture =
         node.name() === 'furniture' || data.layer === 'furniture' || !!data.assigned_hardware || !!data.layout;
+      const locked = isNodeLocked(node);
 
       const item = document.createElement('div');
-      item.className = 'fp-explorer__item' + (id === selectedNodeId ? ' selected' : '');
+      item.className = 'fp-explorer__item' + (id === selectedNodeId ? ' selected' : '') + (locked ? ' is-locked' : '');
       item.dataset.id = id;
       item.innerHTML = `
         <div class="fp-explorer__item-icon" style="background-color: ${color}"></div>
         <div class="fp-explorer__item-name" style="flex:1;font-weight:500;">${escapeHtml(displayName)}</div>
-        ${buildActionsMarkup(isFurniture)}
+        ${buildActionsMarkup(isFurniture, locked)}
       `;
 
       const nameEl = item.querySelector('.fp-explorer__item-name');
@@ -171,8 +180,14 @@ export function renderLayersTree(layersBody, {
       });
 
       item.addEventListener('click', (e) => {
+        if (e.target.closest('.fp-layer-btn-lock')) {
+          e.stopPropagation();
+          setNodeLocked(node, !isNodeLocked(node));
+          return;
+        }
         if (e.target.closest('.fp-layer-btn-delete')) {
           e.stopPropagation();
+          if (isNodeLocked(node)) return;
           node.destroy();
           getTransformer().nodes([]);
           getTransformer().getLayer()?.batchDraw();

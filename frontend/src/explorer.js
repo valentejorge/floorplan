@@ -102,8 +102,9 @@ export function selectNodeById(nodeId) {
       const isFurniture = entityData.layer === 'furniture';
       const isAsset = !!assetData || entityData.layer === 'assets';
       const isWall = !!entityData.wallType || entityData.name === 'Wall' || entityData.name === 'New Wall';
+      const isLocked = Boolean(entityData.locked || assetData?.locked);
 
-      if (isFurniture || isAsset || isWall) {
+      if (isFurniture || isAsset || isWall || isLocked) {
         tr.enabledAnchors([]);
         tr.resizeEnabled(false);
       } else {
@@ -119,9 +120,11 @@ export function selectNodeById(nodeId) {
         ]);
         tr.resizeEnabled(true);
       }
+      tr.rotateEnabled(!isLocked && !isWall);
 
       tr.nodes([node]);
       tr.getLayer().batchDraw();
+      import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
     } else {
       // View Mode: never show CAD Transformer handles; show a clean highlight ring instead
       tr.nodes([]);

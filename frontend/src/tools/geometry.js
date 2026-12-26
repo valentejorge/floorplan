@@ -58,6 +58,35 @@ export function computeAlignedPositions(points, direction) {
 }
 
 /**
+ * Distributes 3+ node positions evenly along the chosen axis while keeping
+ * the two outermost nodes anchored in place. Preserves input array order.
+ *
+ * @param {Array<{x: number, y: number}>} points
+ * @param {'horizontal'|'vertical'} axis
+ * @returns {Array<{x: number, y: number}>}
+ */
+export function computeDistributedPositions(points, axis) {
+  if (!Array.isArray(points) || points.length <= 2) {
+    return (points || []).map((p) => ({ x: p.x, y: p.y }));
+  }
+
+  const key = axis === 'vertical' ? 'y' : 'x';
+  const indexed = points.map((p, index) => ({ index, x: p.x, y: p.y }));
+  indexed.sort((a, b) => a[key] - b[key]);
+
+  const minVal = indexed[0][key];
+  const maxVal = indexed[indexed.length - 1][key];
+  const step = (maxVal - minVal) / (indexed.length - 1);
+
+  const result = points.map((p) => ({ x: p.x, y: p.y }));
+  indexed.forEach((item, rank) => {
+    result[item.index][key] = Math.round(minVal + step * rank);
+  });
+
+  return result;
+}
+
+/**
  * Locks wall segments to 0°, 45°, or 90° angles relative to the start point.
  */
 export function snapWallAngle(startPos, rawEndPos, gridSize = 20) {

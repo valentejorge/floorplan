@@ -61,7 +61,7 @@ export function loadMapData(data, isInitial = true) {
         scaleX: zone.scaleX || 1,
         scaleY: zone.scaleY || 1
       });
-      rect.setAttr('entityData', { id: zone.id, name: zone.name || 'Zone', fill: zone.fill, opacity: zone.opacity || 0.4, layer: 'floor' });
+      rect.setAttr('entityData', { id: zone.id, name: zone.name || 'Zone', fill: zone.fill, opacity: zone.opacity || 0.4, locked: Boolean(zone.locked), layer: 'floor' });
       zonesLayer.add(rect);
     });
   }
@@ -116,7 +116,7 @@ export function loadMapData(data, isInitial = true) {
         shadowOffsetY: shadowOffsetY,
         shadowEnabled: true
       });
-      line.setAttr('entityData', { id: wall.id, name: wall.name || 'Wall', wallType: wall.wallType, layer: 'architecture' });
+      line.setAttr('entityData', { id: wall.id, name: wall.name || 'Wall', wallType: wall.wallType, locked: Boolean(wall.locked), layer: 'architecture' });
       wallsLayer.add(line);
     });
   }
@@ -153,6 +153,7 @@ export function loadMapData(data, isInitial = true) {
         name: item.name || 'Furniture',
         assigned_hardware: hydratedHardware,
         layout: item.layout || null,
+        locked: Boolean(item.locked),
         scaleX: item.scaleX || 1,
         scaleY: item.scaleY || 1
       });

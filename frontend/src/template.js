@@ -227,6 +227,9 @@ export const APP_SHELL_HTML = `
           </div>
         </div>
 
+        <!-- Floating Contextual Selection Action Bar (Edit Mode) -->
+        <div id="selection-action-bar" class="fp-selbar" style="display:none;" role="toolbar" aria-label="Selection actions"></div>
+
         <!-- Minimalist Bottom Editor Control Pill (Cursor, Undo/Redo, Snap) -->
         <div class="fp-toolbar" id="toolbar-panel" role="toolbar" aria-label="Canvas mode and document actions">
           <button type="button" class="fp-tool-btn fp-tool-btn--labeled active" data-tool="select" data-tooltip="Select &amp; Marquee (V)" aria-label="Select" aria-pressed="true">

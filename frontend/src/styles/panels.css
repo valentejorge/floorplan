@@ -138,7 +138,8 @@
 
 .fp-layer-btn-edit,
 .fp-layer-btn-rename,
-.fp-layer-btn-delete {
+.fp-layer-btn-delete,
+.fp-layer-btn-lock {
   background: transparent;
   border: none;
   color: var(--fp-text-muted, #64748b);
@@ -149,6 +150,15 @@
   align-items: center;
   justify-content: center;
   transition: color 0.15s, background 0.15s;
+}
+
+.fp-layer-btn-lock.is-locked {
+  color: #d97706;
+  background: #fef3c7;
+}
+
+.fp-layer-actions.is-locked-visible {
+  opacity: 1;
 }
 
 .fp-layer-btn-edit:hover,

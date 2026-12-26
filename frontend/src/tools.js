@@ -22,6 +22,10 @@ import { computeNudgeDelta, buildDuplicatePayload } from './tools/geometry.js';
 import { resolveEditorShortcut, shouldStartMarquee } from './tools/shortcuts.js';
 import {
   alignSelectedNodes,
+  distributeSelectedNodes,
+  duplicateSelectedNodes,
+  isNodeLocked,
+  setNodeLocked,
   cancelMarqueeSelection,
   handleSelectDown,
   handleSelectMove,
@@ -44,6 +48,8 @@ import {
 
 export {
   alignSelectedNodes,
+  distributeSelectedNodes,
+  duplicateSelectedNodes,
   setFloorColor,
   setWallType,
   setActiveFurnitureType,
@@ -231,6 +237,32 @@ export function bindToolsToStage() {
         notify(`Grid snap ${enabled ? 'enabled' : 'disabled'}.`, 'info');
         return;
       }
+      if (shortcut.type === 'rotate-cw') {
+        const nodes = getTransformer().nodes().filter((n) => !isNodeLocked(n));
+        if (nodes.length === 1) {
+          e.preventDefault();
+          const node = nodes[0];
+          const nextRot = ((Math.round(node.rotation()) + 90) % 360 + 360) % 360;
+          node.rotation(nextRot);
+          const labelGroup = node.findOne?.('.asset-label-group');
+          if (labelGroup) labelGroup.rotation(-nextRot);
+          node.getLayer()?.batchDraw();
+          getTransformer().getLayer()?.batchDraw();
+          commitHistory();
+          import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
+        }
+        return;
+      }
+      if (shortcut.type === 'toggle-lock') {
+        const nodes = getTransformer().nodes();
+        if (nodes.length === 1) {
+          e.preventDefault();
+          const nextLocked = !isNodeLocked(nodes[0]);
+          setNodeLocked(nodes[0], nextLocked);
+          notify(nextLocked ? 'Object locked.' : 'Object unlocked.', 'info');
+        }
+        return;
+      }
     }
 
     if (!editing) return;
@@ -276,34 +308,7 @@ export function bindToolsToStage() {
         return;
       }
       if (key === 'd') {
-        const selected = getTransformer().nodes();
-        if (selected.length > 0) {
-          const newNodes = [];
-          selected.forEach((node, index) => {
-            const raw = node.getAttr('assetData') || node.getAttr('entityData') || {};
-            const data = buildDuplicatePayload(
-              { ...raw, x: node.x(), y: node.y(), type: node.getAttr('entityType') || raw.type },
-              `dup-${Date.now()}-${index}`,
-              GRID_SIZE
-            );
-            if (data.type || data.layer === 'furniture') {
-              const dup = buildFurnitureNode(data);
-              if (dup) {
-                dup.draggable(true);
-                getLayerFurniture().add(dup);
-                newNodes.push(dup);
-              }
-            }
-          });
-          if (newNodes.length > 0) {
-            getLayerFurniture().getLayer().batchDraw();
-            const tr = getTransformer();
-            tr.nodes(newNodes);
-            tr.getLayer().batchDraw();
-            refreshExplorer();
-            commitHistory();
-          }
-        }
+        duplicateSelectedNodes();
         e.preventDefault();
         return;
       }
@@ -359,7 +364,7 @@ export function bindToolsToStage() {
 
     const nudge = computeNudgeDelta(e.key, e.shiftKey, GRID_SIZE);
     if (nudge) {
-      const nodes = getTransformer().nodes();
+      const nodes = getTransformer().nodes().filter((n) => !isNodeLocked(n));
       if (nodes.length > 0) {
         e.preventDefault();
         nodes.forEach((n) => {
@@ -369,18 +374,18 @@ export function bindToolsToStage() {
         nodes[0].getLayer()?.batchDraw();
         getTransformer().getLayer()?.batchDraw();
         commitHistory();
+        import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
       }
       return;
     }
 
     if (e.key === 'Delete' || e.key === 'Backspace') {
       const tr = getTransformer();
-      const nodes = tr.nodes();
+      const nodes = tr.nodes().filter((n) => !isNodeLocked(n));
       if (nodes.length > 0) {
         const mainLayer = nodes[0].getLayer();
         nodes.forEach((n) => n.destroy());
-        tr.nodes([]);
-        tr.getLayer().batchDraw();
+        clearSelection();
         if (mainLayer) mainLayer.batchDraw();
         refreshExplorer();
         commitHistory();

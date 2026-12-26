@@ -45,6 +45,7 @@ const REQUIRED_IDS = [
   'btn-empty-open-nav',
   'breadcrumb',
   'breadcrumb-all-maps',
+  'selection-action-bar',
   'toolbar-panel',
   'btn-toggle-snap',
   'btn-undo',

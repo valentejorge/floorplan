@@ -1278,3 +1278,79 @@ textarea:focus-visible,
   color: #ffffff;
 }
 
+/* ── Floating Contextual Selection Action Bar (Edit Mode) ────────── */
+.fp-selbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 9px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+  z-index: 90;
+  pointer-events: auto;
+  user-select: none;
+}
+
+.fp-selbar__count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--fp-primary);
+  background: rgba(150, 27, 126, 0.1);
+  border-radius: 6px;
+  padding: 3px 7px;
+  white-space: nowrap;
+}
+
+.fp-selbar__sep {
+  display: inline-block;
+  width: 1px;
+  height: 18px;
+  background: var(--fp-border);
+  margin: 0 3px;
+}
+
+.fp-selbar__btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fp-text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.fp-selbar__btn:hover:not(:disabled) {
+  background: rgba(150, 27, 126, 0.09);
+  color: var(--fp-primary);
+}
+
+.fp-selbar__btn--danger:hover:not(:disabled) {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.fp-selbar__btn.is-locked {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.fp-selbar__btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.fp-selbar__btn:focus-visible {
+  outline: 2px solid var(--fp-primary);
+  outline-offset: 2px;
+}
+

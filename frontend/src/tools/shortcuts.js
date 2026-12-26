@@ -42,6 +42,12 @@ export function resolveEditorShortcut(evt, isEditing) {
     if (key === 'g') {
       return { type: 'toggle-snap' };
     }
+    if (key === 'r') {
+      return { type: 'rotate-cw' };
+    }
+    if (key === 'l') {
+      return { type: 'toggle-lock' };
+    }
   }
 
   return null;

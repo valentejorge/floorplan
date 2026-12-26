@@ -1,6 +1,7 @@
 import Konva from 'konva';
 import { computeAdaptiveLabelScale } from './utils/positioning.js';
 import { mapStore } from './state/map-store.js';
+import { handleNodeSmartGuideDrag, clearSmartGuides } from './tools/smart-guides.js';
 
 export let stage;
 export let backgroundLayer;
@@ -129,6 +130,16 @@ export function applySnapOnDragEnd(node) {
       x: Math.round(logicalX / GRID_SIZE) * GRID_SIZE * scale + stage.x(),
       y: Math.round(logicalY / GRID_SIZE) * GRID_SIZE * scale + stage.y()
     };
+  });
+
+  node.off('dragmove.smartguides dragend.smartguides');
+  node.on('dragmove.smartguides', () => {
+    handleNodeSmartGuideDrag(node);
+    import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
+  });
+  node.on('dragend.smartguides', () => {
+    clearSmartGuides();
+    import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
   });
 }
 
@@ -626,12 +637,24 @@ export function setEngineEditMode(isEditing) {
     onUpdate: () => gridLayer.batchDraw()
   }).play();
   
-  // Enable interaction with architectural nodes
+  // Enable interaction with architectural nodes (respecting locked state)
   [zonesLayer, wallsLayer].forEach(layer => {
     layer.listening(isEditing);
     layer.getChildren().forEach(node => {
+      const locked = Boolean((node.getAttr('entityData') || {}).locked);
       node.listening(isEditing);
-      node.draggable(isEditing);
+      node.draggable(isEditing && !locked);
+      node.off('dragmove.smartguides dragend.smartguides');
+      if (isEditing && !locked) {
+        node.on('dragmove.smartguides', () => {
+          handleNodeSmartGuideDrag(node);
+          import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
+        });
+        node.on('dragend.smartguides', () => {
+          clearSmartGuides();
+          import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
+        });
+      }
     });
   });
 
@@ -639,17 +662,19 @@ export function setEngineEditMode(isEditing) {
   [getLayerFurniture()].forEach(layer => {
     layer.listening(true);
     layer.getChildren().forEach(node => {
+      const locked = Boolean((node.getAttr('entityData') || node.getAttr('assetData') || {}).locked);
       // If it's an IT asset with a tooltip, it should always listen
       if (node.name() === 'it-asset' || node.name() === 'furniture') {
         node.listening(true);
       } else {
         node.listening(isEditing);
       }
-      node.draggable(isEditing);
+      node.draggable(isEditing && !locked);
       
-      // Manage live snap listener
+      // Manage live snap, smart guides & history listeners
       node.off('dragend.snap');
       node.off('dragend.history');
+      node.off('dragmove.smartguides dragend.smartguides');
       
       if (isEditing) {
         node.dragBoundFunc(function(pos) {
@@ -661,6 +686,16 @@ export function setEngineEditMode(isEditing) {
             x: Math.round(logicalX / GRID_SIZE) * GRID_SIZE * scale + stage.x(),
             y: Math.round(logicalY / GRID_SIZE) * GRID_SIZE * scale + stage.y()
           };
+        });
+
+        node.on('dragmove.smartguides', () => {
+          handleNodeSmartGuideDrag(node);
+          import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
+        });
+
+        node.on('dragend.smartguides', () => {
+          clearSmartGuides();
+          import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
         });
         
         node.on('dragend.history', () => {
@@ -687,6 +722,7 @@ export function setEngineEditMode(isEditing) {
   }
   
   if (!isEditing) {
+    clearSmartGuides();
     globalTransformer.nodes([]);
     overlayLayer.batchDraw();
   }

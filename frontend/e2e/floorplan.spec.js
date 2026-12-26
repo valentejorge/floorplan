@@ -176,6 +176,16 @@ test.describe('Floorplan OCS Inventory E2E', () => {
       await expect(page.locator('#unsaved-indicator')).toBeVisible();
       await expect(page.locator('#btn-undo')).toBeEnabled();
 
+      // Switch to Select (V), click the drawn zone, and verify Floating Contextual Action Bar + Lock toggle
+      await page.keyboard.press('v');
+      await page.mouse.click(startX + 80, startY + 60);
+      await expect(page.locator('#selection-action-bar')).toBeVisible();
+      const lockBtn = page.locator('#selection-action-bar [data-action="toggle-lock"]');
+      await lockBtn.click();
+      await expect(page.locator('#selection-action-bar [data-action="toggle-lock"]')).toHaveClass(/is-locked/);
+      await page.locator('#selection-action-bar [data-action="toggle-lock"]').click();
+      await expect(page.locator('#selection-action-bar [data-action="toggle-lock"]')).not.toHaveClass(/is-locked/);
+
       // Save via Ctrl+S and wait for save_room.php response
       const savePromise = page.waitForResponse(
         (res) => res.url().includes('save_room.php') && res.request().method() === 'POST'

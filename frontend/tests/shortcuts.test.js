@@ -10,6 +10,8 @@ describe('tools/shortcuts', () => {
     expect(resolveEditorShortcut({ key: 'm' }, true)).toEqual({ type: 'tool', tool: 'furniture' });
     expect(resolveEditorShortcut({ key: 'a' }, true)).toEqual({ type: 'tool', tool: 'assets' });
     expect(resolveEditorShortcut({ key: 'g' }, true)).toEqual({ type: 'toggle-snap' });
+    expect(resolveEditorShortcut({ key: 'r' }, true)).toEqual({ type: 'rotate-cw' });
+    expect(resolveEditorShortcut({ key: 'l' }, true)).toEqual({ type: 'toggle-lock' });
 
     // Ignored in View Mode
     expect(resolveEditorShortcut({ key: 'w' }, false)).toBeNull();
