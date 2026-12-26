@@ -3,7 +3,7 @@
  *                          live dimension readouts, and smart Door/Window wall projection.
  */
 
-export const PX_PER_METER = 40;
+export const PX_PER_METER = 100; // Matches 1px = 1cm furniture scale (desk 160px = 1.6m, door 80px = 0.8m)
 
 /**
  * Extracts world-space vertices `[{ x, y }]` from a wall object or Konva.Line-like descriptor.

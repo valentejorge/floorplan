@@ -39,17 +39,17 @@ describe('tools/arch-geometry', () => {
   });
 
   it('computes segment length in px/meters, midpoint, and normalized angle', () => {
-    const horiz = computeSegmentMetrics({ x: 0, y: 100 }, { x: 240, y: 100 }, 40);
+    const horiz = computeSegmentMetrics({ x: 0, y: 100 }, { x: 240, y: 100 }, 100);
     expect(horiz.lengthPx).toBe(240);
-    expect(horiz.lengthMeters).toBe(6);
+    expect(horiz.lengthMeters).toBe(2.4);
     expect(horiz.angleDeg).toBe(0);
     expect(horiz.midX).toBe(120);
     expect(horiz.midY).toBe(100);
-    expect(horiz.label).toBe('6.0m (240px) · 0°');
+    expect(horiz.label).toBe('2.4m (240px) · 0°');
 
-    const vertDown = computeSegmentMetrics({ x: 100, y: 0 }, { x: 100, y: 120 }, 40);
+    const vertDown = computeSegmentMetrics({ x: 100, y: 0 }, { x: 100, y: 120 }, 100);
     expect(vertDown.angleDeg).toBe(90);
-    expect(vertDown.lengthMeters).toBe(3);
+    expect(vertDown.lengthMeters).toBe(1.2);
   });
 
   it('projects a point orthogonally onto a wall segment and swings doors toward the cursor side', () => {

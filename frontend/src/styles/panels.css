@@ -184,8 +184,7 @@
 }
 
 /* ── Properties Panel ────────────────────────────────────────────── */
-.fp-properties.is-hidden,
-.is-editing #properties-panel {
+.fp-properties.is-hidden {
   display: none !important;
 }
 
@@ -197,8 +196,44 @@
   border-radius: 8px;
   background: var(--fp-bg-sidebar);
   padding: 10px 12px;
-  max-height: 220px;
+  max-height: 290px;
   overflow-y: auto;
+}
+
+.fp-inspector-section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--fp-border);
+}
+
+.fp-seg-group--3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.fp-seg-group--4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.fp-range-input {
+  width: 100%;
+  accent-color: var(--fp-primary);
+  cursor: pointer;
+}
+
+.fp-inspector-hosts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.fp-inspector-host-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--fp-primary);
+  background: rgba(150, 27, 126, 0.09);
+  border: 1px solid rgba(150, 27, 126, 0.22);
+  border-radius: 5px;
+  padding: 2px 6px;
 }
 
 .fp-host-details .fp-panel-body {

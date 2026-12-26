@@ -4,8 +4,10 @@
  */
 
 export const SVG_ARCH = {
-  door: `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60"><rect x="5" y="50" width="50" height="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><path d="M5,5 L5,55 L55,55 A50,50 0 0,0 5,5 Z" fill="rgba(59, 130, 246, 0.10)"/><path d="M5,5 A50,50 0 0,1 55,55" fill="none" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="4 3"/><line x1="5" y1="5" x2="5" y2="55" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/><rect x="3" y="50" width="4" height="10" rx="1" fill="#1e293b"/><rect x="53" y="50" width="4" height="10" rx="1" fill="#1e293b"/></svg>`,
-  window: `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="10" viewBox="0 0 80 10"><rect width="80" height="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/><rect x="0" y="3" width="80" height="4" fill="#38bdf8" opacity="0.4"/><line x1="40" y1="0" x2="40" y2="10" stroke="#94a3b8" stroke-width="1"/></svg>`
+  // Real 1px = 1cm scale: 80cm interior/office door leaf + 5px jamb margins (90x90)
+  door: `<svg xmlns="http://www.w3.org/2000/svg" width="90" height="90" viewBox="0 0 90 90"><rect x="5" y="80" width="80" height="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><path d="M5,5 L5,85 L85,85 A80,80 0 0,0 5,5 Z" fill="rgba(59, 130, 246, 0.10)"/><path d="M5,5 A80,80 0 0,1 85,85" fill="none" stroke="#3b82f6" stroke-width="1.6" stroke-dasharray="5 4"/><line x1="5" y1="5" x2="5" y2="85" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/><rect x="3" y="80" width="4" height="10" rx="1" fill="#1e293b"/><rect x="83" y="80" width="4" height="10" rx="1" fill="#1e293b"/></svg>`,
+  // Real 1px = 1cm scale: 120cm standard office window
+  window: `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="12" viewBox="0 0 120 12"><rect width="120" height="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/><rect x="0" y="3" width="120" height="6" fill="#38bdf8" opacity="0.45"/><line x1="60" y1="0" x2="60" y2="12" stroke="#94a3b8" stroke-width="1"/></svg>`
 };
 
 export const SVG_TABLES = {

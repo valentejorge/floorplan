@@ -3,6 +3,7 @@ import { notify } from './notify.js';
 import { mapStore } from './state/map-store.js';
 import { escapeHtml } from './utils/dom.js';
 import { computeInventoryHealth } from './utils/inventory-health.js';
+import { startCatalogDrag, clearCatalogDrag } from './tools/drag-preview.js';
 
 let unmappedAssets = [];
 let hasLoadedOnce = false;
@@ -110,6 +111,10 @@ export function renderAssetsCatalog(filter = '') {
     item.addEventListener('dragstart', (e) => {
       e.dataTransfer.setData('application/json', JSON.stringify({ source: 'assets-catalog', asset }));
       e.dataTransfer.effectAllowed = 'copy';
+      startCatalogDrag({ kind: 'asset', asset }, e.dataTransfer);
+    });
+    item.addEventListener('dragend', () => {
+      clearCatalogDrag();
     });
 
     list.appendChild(item);

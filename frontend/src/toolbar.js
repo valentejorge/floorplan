@@ -9,6 +9,7 @@ import { on } from './event-bus.js';
 import { mapStore, EVENTS } from './state/map-store.js';
 import { closeModal } from './modal.js';
 import { notify } from './notify.js';
+import { startCatalogDrag, clearCatalogDrag } from './tools/drag-preview.js';
 
 let activeEditTab = 'build';
 
@@ -197,12 +198,16 @@ export function bindToolbar() {
     });
   });
 
-  // Doors & Windows quick placement / drag-to-wall in Build tab
+  // Doors & Windows quick placement / live The Sims drag-to-wall in Build tab
   document.querySelectorAll('.fp-opening-option').forEach((opt) => {
     const type = opt.dataset.opening;
     opt.addEventListener('dragstart', (e) => {
       e.dataTransfer.setData('furniture-type', type);
       e.dataTransfer.effectAllowed = 'copy';
+      startCatalogDrag({ kind: 'furniture', type }, e.dataTransfer);
+    });
+    opt.addEventListener('dragend', () => {
+      clearCatalogDrag();
     });
     opt.addEventListener('click', () => {
       document.querySelectorAll('.fp-opening-option').forEach((x) => x.classList.remove('active'));
