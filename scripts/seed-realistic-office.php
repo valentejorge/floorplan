@@ -42,6 +42,159 @@ $pdo = new PDO(
 $engine = new MapEngine($pdo);
 
 /**
+ * Populates realistic OCS Inventory user identities on existing hosts (#1..#30)
+ * and seeds additional workstations/servers/printers (#31..#59) idempotently
+ * so every room has realistic asset density, health variety, and subtle
+ * corporate-sitcom / tech-culture usernames.
+ */
+function seedOcsInventory(PDO $pdo): int
+{
+    $now = time();
+    $ts = static fn(int $hoursAgo): string => date('Y-m-d H:i:s', $now - ($hoursAgo * 3600));
+
+    // 1. Enrich existing 30 hosts with subtle USERIDs (preserving existing IDs & IPs)
+    $existingUsers = [
+        1  => ['svc.postgres',     'Primary PostgreSQL & ERP Database Server'],
+        2  => ['svc.nginx',        'Production Reverse Proxy & Web Cluster'],
+        3  => ['svc.k8s',          'Production Application Microservices Node'],
+        4  => ['svc.ldap',         'Primary Active Directory Domain Controller'],
+        5  => ['svc.borg',         'Offsite Encrypted Backup & Snapshot Vault'],
+        6  => ['svc.cuda',         '8x GPU Deep Learning Training Server'],
+        7  => ['bertram.gilfoyle', 'Systems Architecture & SRE Workstation'],
+        8  => ['dinesh.chugtai',   'Platform DevOps MacBook Pro'],
+        9  => ['ada.lovelace',     'Principal ML Research Workstation'],
+        10 => ['ron.swanson',      'Senior CAD & Spatial Architecture Tower'],
+        11 => ['ben.wyatt',        'Structural CAD & Budget Modeling Tower'],
+        12 => ['leslie.knope',     'Lead UX/UI Design Studio MacBook Pro'],
+        13 => ['alan.turing',      'Applied AI & Inference Research Station'],
+        14 => ['creed.bratton',    'Quality Assurance Verification Station'],
+        15 => ['michael.scott',    'Executive CEO MacBook Pro'],
+        16 => ['david.wallace',    'Chief Financial Officer Ultrabook'],
+        17 => ['toby.flenderson',  'HR Director Corporate Laptop'],
+        18 => ['holly.flax',       'Talent & People Operations Laptop'],
+        19 => ['oscar.martinez',   'Senior Financial Analyst Workstation'],
+        20 => ['jim.halpert',      'Engineering & Product Operations MacBook'],
+        21 => ['richmond.avenal',  'Infrastructure Support Linux Laptop'],
+        22 => ['jen.barber',       'IT Service Delivery Manager MacBook'],
+        23 => ['pam.beesly',       'Front Desk Reception Workstation 1'],
+        24 => ['erin.hannon',      'Front Desk Reception Workstation 2'],
+        25 => ['roy.trenneman',    'Tier-2 IT Helpdesk Workstation 1'],
+        26 => ['maurice.moss',     'Tier-2 IT Helpdesk Workstation 2'],
+        27 => ['andy.bernard',     'Unassigned NOC Monitoring Terminal 1'],
+        28 => ['ryan.howard',      'Unassigned NOC Monitoring Terminal 2'],
+        29 => ['darryl.philbin',   'Warehouse Dispatch Operations Console'],
+        30 => ['nate.nickerson',   'Inventory & Barcode Tracking Console'],
+    ];
+
+    $updHw = $pdo->prepare('UPDATE hardware SET USERID = ?, DESCRIPTION = ? WHERE ID = ?');
+    foreach ($existingUsers as $id => [$userId, $desc]) {
+        $updHw->execute([$userId, $desc, $id]);
+    }
+
+    // 2. Idempotently upsert 29 additional OCS hosts (#31..#59)
+    // Columns: [id, name, user, os, osVer, cpu, ramMb, ip, gateway, mac, hoursAgo, desc]
+    $newHosts = [
+        // Software Engineering Open Space (#31..#38)
+        [31, 'WS-ENG-BE01',        'richard.hendricks', 'Ubuntu Workstation',    '24.04 LTS', 'AMD Ryzen 9 7950X', 65536, '192.168.10.121', '192.168.10.1', 'F8:B1:56:00:1F:D9', 2,   'Backend Compression & Core API Station'],
+        [32, 'WS-ENG-BE02',        'jared.dunn',        'Ubuntu Workstation',    '24.04 LTS', 'Intel Core i9-14900K', 32768, '192.168.10.122', '192.168.10.1', 'F8:B1:56:00:20:E0', 4,   'Backend Services & Release Station'],
+        [33, 'WS-ENG-FE01',        'monica.hall',       'macOS Sonoma',          '14.6',      'Apple M3 Max',      65536, '192.168.10.123', '192.168.10.1', 'F8:B1:56:00:21:E7', 3,   'Frontend Architecture Mac Studio'],
+        [34, 'LAPTOP-ENG-FE02',    'carla.walton',      'macOS Sonoma',          '14.6',      'Apple M3 Pro',      32768, '192.168.10.124', '192.168.10.1', 'F8:B1:56:00:22:EE', 120, 'Design Systems Frontend MacBook Pro'],
+        [35, 'WS-ENG-DATA01',      'nelson.bighetti',   'Windows 11 Pro',        '23H2',      'Intel Core i7-13700', 32768, '192.168.10.125', '192.168.10.1', 'F8:B1:56:00:23:F5', 672, 'Data Pipeline Sandbox Workstation'],
+        [36, 'WS-ENG-SEC01',       'elliot.alderson',   'Debian Linux',          '12.7',      'AMD Ryzen 9 7900',  65536, '192.168.10.126', '192.168.10.1', 'F8:B1:56:00:24:FC', 1,   'Application Security & Audit Station'],
+        [37, 'WS-ENG-QA02',        'darlene.alderson',  'Ubuntu Workstation',    '24.04 LTS', 'AMD Ryzen 7 7800X', 32768, '192.168.10.127', '192.168.10.1', 'F8:B1:56:00:25:03', 5,   'Automated E2E & Load Testing Station'],
+        [38, 'LAPTOP-ENG-MOB01',   'angela.moss',       'macOS Sonoma',          '14.6',      'Apple M3 Pro',      32768, '192.168.10.128', '192.168.10.1', 'F8:B1:56:00:26:0A', 6,   'Mobile & Cross-Platform Engineering Laptop'],
+
+        // Executive Boardroom & Offices (#39..#40)
+        [39, 'CONF-BOARDROOM01',   'svc.zoomroom',      'Ubuntu Server',         '24.04 LTS', 'Intel Core i5-1340P', 16384, '192.168.30.50',  '192.168.30.1', 'F8:B1:56:00:27:11', 1,   'Boardroom AV & Conference Controller'],
+        [40, 'DESKTOP-EXEC-ASST',  'dwight.schrute',    'Windows 11 Pro',        '23H2',      'Intel Core i7-14700', 32768, '192.168.30.12',  '192.168.30.1', 'F8:B1:56:00:28:18', 2,   'Assistant to the Regional Manager Desktop'],
+
+        // Finance & HR Suite (#41..#42)
+        [41, 'DESKTOP-FIN-ACC01',  'angela.martin',     'Windows 11 Pro',        '23H2',      'Intel Core i7-13700', 16384, '192.168.30.31',  '192.168.30.1', 'F8:B1:56:00:29:1F', 3,   'Head of Accounting Ledger Workstation'],
+        [42, 'DESKTOP-FIN-ACC02',  'kevin.malone',      'Windows 11 Pro',        '23H2',      'Intel Core i5-13500', 16384, '192.168.30.32',  '192.168.30.1', 'F8:B1:56:00:2A:26', 144, 'Accounts Payable Workstation'],
+
+        // AI Research & Data Center (#43..#45)
+        [43, 'SRV-AI-STOR01',      'svc.ceph',          'Ubuntu Server',         '24.04 LTS', 'AMD EPYC 9354',    262144, '10.0.2.51',      '10.0.2.1',     'F8:B1:56:00:2B:2D', 1,   'NVMe Dataset & Model Checkpoint Storage'],
+        [44, 'SRV-AI-FABRIC01',    'svc.infiniband',    'Red Hat Enterprise Linux', '9.4',   'Intel Xeon Gold 6430', 131072, '10.0.2.52',    '10.0.2.1',     'F8:B1:56:00:2C:34', 2,   'InfiniBand High-Throughput Interconnect Node'],
+        [45, 'LAPTOP-AI-BENCH01',  'grace.hopper',      'Ubuntu Workstation',    '24.04 LTS', 'AMD Ryzen 9 7940HS', 65536, '192.168.10.140', '192.168.10.1', 'F8:B1:56:00:2D:3B', 4,   'Model Evaluation & Compiler Benchmark Laptop'],
+
+        // UX/UI Design Studio (#46..#47)
+        [46, 'LAPTOP-UX-PROTO01',  'april.ludgate',     'macOS Sonoma',          '14.6',      'Apple M3 Pro',      32768, '192.168.20.22',  '192.168.20.1', 'F8:B1:56:00:2E:42', 110, 'Interactive Prototyping & QA MacBook'],
+        [47, 'PRT-STUDIO-PLOT01',  'svc.cups',          'Embedded Linux',        '6.1',       'ARM Cortex-A53',     2048, '192.168.20.90',  '192.168.20.1', 'F8:B1:56:00:2F:49', 2,   'A0 Wide-Format Architectural Plotter'],
+
+        // NOC - Network Operations Center (#48..#53)
+        [48, 'DESKTOP-NOC-OP01',   'linus.torvalds',    'Fedora Workstation',    '41',        'AMD Ryzen 9 7950X', 65536, '192.168.40.12',  '192.168.40.1', 'F8:B1:56:00:30:50', 1,   'NOC Tier-1 Telemetry & BGP Console 01'],
+        [49, 'DESKTOP-NOC-OP02',   'ken.thompson',      'Debian Linux',          '12.7',      'Intel Core i9-14900', 32768, '192.168.40.13',  '192.168.40.1', 'F8:B1:56:00:31:57', 2,   'NOC Tier-1 Packet Inspection Console 02'],
+        [50, 'DESKTOP-NOC-SR01',   'dennis.ritchie',    'Ubuntu Workstation',    '24.04 LTS', 'Intel Core i9-14900', 65536, '192.168.40.14',  '192.168.40.1', 'F8:B1:56:00:32:5E', 3,   'Senior Incident Commander Console'],
+        [51, 'SRV-CORE-RTR01',     'svc.netops',        'Linux Network OS',      '24.2',      'Intel Xeon D-2775TE', 65536, '10.0.40.1',     '10.0.40.254',  'F8:B1:56:00:33:65', 1,   'Campus Core Distribution Router A'],
+        [52, 'SRV-FW-EDGE01',      'svc.secops',        'FreeBSD',               '14.1',      'Intel Xeon D-2752', 32768, '10.0.40.2',      '10.0.40.254',  'F8:B1:56:00:34:6C', 1,   'Perimeter High-Availability Firewall'],
+        [53, 'LAPTOP-NOC-DIAG01',  'stanley.hudson',    'Windows 11 Pro',        '23H2',      'Intel Core i5-1345U', 16384, '192.168.40.20',  '192.168.40.1', 'F8:B1:56:00:35:73', 600, 'Telecom Bay Diagnostic Laptop'],
+
+        // Warehouse & Dispatch Office (#54..#57)
+        [54, 'PRT-LABEL-DOCK01',   'svc.zebra',         'Embedded Linux',        '5.15',      'ARM Cortex-A7',      1024, '192.168.50.30',  '192.168.50.1', 'F8:B1:56:00:36:7A', 2,   'Thermal Shipping Manifest & Barcode Printer'],
+        [55, 'LAPTOP-PACK-BAY01',  'val.johnson',       'Windows 11 Enterprise', '23H2',      'Intel Core i5-1345U', 16384, '192.168.50.21',  '192.168.50.1', 'F8:B1:56:00:37:81', 3,   'Staging Bay North Packing Terminal'],
+        [56, 'PRT-PACK-BAY02',     'svc.zebra',         'Embedded Linux',        '5.15',      'ARM Cortex-A7',      1024, '192.168.50.31',  '192.168.50.1', 'F8:B1:56:00:38:88', 130, 'Staging Bay South Parcel Labeler'],
+        [57, 'SRV-RF-GATEWAY01',   'svc.wms',           'Ubuntu Server',         '24.04 LTS', 'Intel Xeon E-2388G', 32768, '10.0.50.5',      '10.0.50.1',    'F8:B1:56:00:39:8F', 1,   'Warehouse RF Scanner & WMS Gateway'],
+
+        // Unmapped spare pool (#58..#59) — alongside #27 & #28 in Assets tab
+        [58, 'LAPTOP-SPARE-01',    'kelly.kapoor',      'macOS Sonoma',          '14.6',      'Apple M3',          16384, '192.168.10.190', '192.168.10.1', 'F8:B1:56:00:3A:96', 5,   'Customer Relations Loaner MacBook Air'],
+        [59, 'LAPTOP-SPARE-02',    'phyllis.vance',     'Windows 11 Pro',        '23H2',      'Intel Core i5-1345U', 16384, '192.168.10.191', '192.168.10.1', 'F8:B1:56:00:3B:9D', 150, 'Regional Sales Reserve Ultrabook'],
+    ];
+
+    $insHw = $pdo->prepare('
+        INSERT INTO hardware (
+            ID, DEVICEID, NAME, WORKGROUP, OSNAME, OSVERSION, PROCESSORT,
+            PROCESSORS, MEMORY, IPADDR, LASTDATE, LASTCOME, FIDELITY,
+            USERID, TYPE, DESCRIPTION, CHECKSUM, SSTATE, IPSRC
+        ) VALUES (
+            ?, ?, ?, "CORP.LOCAL", ?, ?, ?,
+            0, ?, ?, ?, ?, 1,
+            ?, 0, ?, ?, 0, ?
+        )
+        ON DUPLICATE KEY UPDATE
+            NAME = VALUES(NAME),
+            OSNAME = VALUES(OSNAME),
+            OSVERSION = VALUES(OSVERSION),
+            PROCESSORT = VALUES(PROCESSORT),
+            MEMORY = VALUES(MEMORY),
+            IPADDR = VALUES(IPADDR),
+            LASTDATE = VALUES(LASTDATE),
+            LASTCOME = VALUES(LASTCOME),
+            USERID = VALUES(USERID),
+            DESCRIPTION = VALUES(DESCRIPTION),
+            IPSRC = VALUES(IPSRC)
+    ');
+
+    $delNet = $pdo->prepare('DELETE FROM networks WHERE HARDWARE_ID = ?');
+    $insNet = $pdo->prepare('
+        INSERT INTO networks (
+            HARDWARE_ID, DESCRIPTION, MACADDR, IPADDRESS, IPMASK, IPGATEWAY, VIRTUALDEV
+        ) VALUES (?, "Primary Gigabit Ethernet", ?, ?, "255.255.255.0", ?, 0)
+    ');
+
+    foreach ($newHosts as $h) {
+        [$id, $name, $userId, $os, $osVer, $cpu, $ram, $ip, $gw, $mac, $hoursAgo, $desc] = $h;
+        $lastCome = $ts($hoursAgo);
+        $lastDate = $ts($hoursAgo + 1);
+        $deviceId = "{$name}-2026-12-26";
+        $checksum = 100000 + $id;
+
+        $insHw->execute([
+            $id, $deviceId, $name, $os, $osVer, $cpu,
+            $ram, $ip, $lastDate, $lastCome,
+            $userId, $desc, $checksum, $ip,
+        ]);
+
+        $delNet->execute([$id]);
+        $insNet->execute([$id, $mac, $ip, $gw]);
+    }
+
+    return count($newHosts);
+}
+
+$seededHosts = seedOcsInventory($pdo);
+echo "[ok] Enriched 30 existing OCS hosts with usernames and upserted {$seededHosts} additional hosts (total 59).\n";
+
+/**
  * Helper to build a clean workstation furniture entry.
  */
 function makeWorkstation(
@@ -215,23 +368,23 @@ $layouts['DevOps & Primary Server Room'] = [
 // ── 3. Software Engineering Open Space (12.0m x 7.6m) ────────────────────────
 $engFurniture = [
     // Squad Pod North (2x2 back-to-back with acoustic partition)
-    makeWorkstation('f-eng-p1a', 'Squad A - Seat 1', 260, 220, 180, 'desk_straight', 'desktop_dual', 'office_chair', null),
-    makeWorkstation('f-eng-p1b', 'Squad A - Seat 2', 440, 220, 180, 'desk_straight', 'desktop_dual', 'office_chair', null),
+    makeWorkstation('f-eng-p1a', 'Squad A - Seat 1', 260, 220, 180, 'desk_straight', 'desktop_dual', 'office_chair', 31),
+    makeWorkstation('f-eng-p1b', 'Squad A - Seat 2', 440, 220, 180, 'desk_straight', 'desktop_dual', 'office_chair', 32),
     makeItem('f-eng-div1', 'Pod A Divider', 'office_partition_160', 260, 270, 0),
     makeItem('f-eng-div2', 'Pod A Divider 2', 'office_partition_160', 440, 270, 0),
-    makeWorkstation('f-eng-p1c', 'Squad A - Seat 3', 260, 320, 0, 'desk_straight', 'desktop_dual', 'office_chair', null),
-    makeWorkstation('f-eng-p1d', 'Squad A - Seat 4', 440, 320, 0, 'desk_straight', 'laptop', 'office_chair', null),
+    makeWorkstation('f-eng-p1c', 'Squad A - Seat 3', 260, 320, 0, 'desk_straight', 'desktop_dual', 'office_chair', 33),
+    makeWorkstation('f-eng-p1d', 'Squad A - Seat 4', 440, 320, 0, 'desk_straight', 'macbook', 'office_chair', 34),
 
     // Squad Pod South (2x2 back-to-back with acoustic partition)
-    makeWorkstation('f-eng-p2a', 'Squad B - Seat 1', 260, 560, 180, 'desk_straight', 'desktop_dual', 'office_chair', null),
-    makeWorkstation('f-eng-p2b', 'Squad B - Seat 2', 440, 560, 180, 'desk_straight', 'desktop_dual', 'office_chair', null),
+    makeWorkstation('f-eng-p2a', 'Squad B - Seat 1', 260, 560, 180, 'desk_straight', 'desktop_dual', 'office_chair', 35),
+    makeWorkstation('f-eng-p2b', 'Squad B - Seat 2', 440, 560, 180, 'desk_straight', 'desktop_dual', 'office_chair', 36),
     makeItem('f-eng-div3', 'Pod B Divider', 'office_partition_160', 260, 610, 0),
     makeItem('f-eng-div4', 'Pod B Divider 2', 'office_partition_160', 440, 610, 0),
-    makeWorkstation('f-eng-p2c', 'Squad B - Seat 3', 260, 660, 0, 'desk_straight', 'desktop_single', 'office_chair', null),
-    makeWorkstation('f-eng-p2d', 'Squad B - Seat 4', 440, 660, 0, 'desk_straight', 'laptop', 'office_chair', null),
+    makeWorkstation('f-eng-p2c', 'Squad B - Seat 3', 260, 660, 0, 'desk_straight', 'desktop_single', 'office_chair', 37),
+    makeWorkstation('f-eng-p2d', 'Squad B - Seat 4', 440, 660, 0, 'desk_straight', 'macbook', 'office_chair', 38),
 
     // Tech Lead Corner L-Desk (NE)
-    makeWorkstation('f-eng-lead', 'Engineering Manager Desk', 1020, 220, 0, 'desk_l', 'laptop', 'executive_chair', 20),
+    makeWorkstation('f-eng-lead', 'Engineering Manager Desk', 1020, 220, 0, 'desk_l', 'macbook', 'executive_chair', 20),
 
     // Enclosed Glass Sprint / Huddle Room (SE)
     makeItem('f-eng-meet', 'Sprint Meeting Table', 'meeting_table', 980, 620, 0),
@@ -269,10 +422,12 @@ $layouts['Software Engineering Open Space'] = [
 
 // ── 4. Executive Boardroom & Offices (9.6m x 6.4m) ───────────────────────────
 $execFurniture = [
-    makeWorkstation('f-exec-ceo', 'CEO Executive Desk', 280, 260, 0, 'desk_l', 'laptop', 'executive_chair', 15),
+    makeWorkstation('f-exec-ceo', 'CEO Executive Desk', 280, 260, 0, 'desk_l', 'macbook', 'executive_chair', 15),
     makeItem('f-exec-sofa', 'Executive Sofa', 'sofa', 280, 580, 0),
-    makeItem('f-exec-board', 'Boardroom Table', 'meeting_table', 780, 420, 0),
-    makeItem('f-exec-chairs', 'Boardroom Chairs', 'meeting_chairs_6', 780, 420, 0),
+    makeWorkstation('f-exec-asst', 'Executive Assistant Desk', 640, 200, 180, 'desk_small', 'desktop_dual', 'office_chair', 40),
+    makeItem('f-exec-board', 'Boardroom Table', 'meeting_table', 780, 440, 0),
+    makeItem('f-exec-chairs', 'Boardroom Chairs', 'meeting_chairs_6', 780, 440, 0),
+    makeItem('f-exec-conf', 'Boardroom AV Controller', 'conference_phone', 780, 440, 0, 39),
     makeItem('f-exec-plant1', 'Corner Plant 1', 'plant', 150, 150, 0),
     makeItem('f-exec-plant2', 'Corner Plant 2', 'plant', 1000, 150, 0),
     makeItem('f-exec-door-1', 'Boardroom Entry Door', 'door', 780, 740, 0),
@@ -300,13 +455,15 @@ $layouts['Executive Boardroom & Offices'] = [
 
 // ── 5. Finance & HR Suite (10.0m x 6.4m) ─────────────────────────────────────
 $finFurniture = [
-    // Finance Wing (west)
-    makeWorkstation('f-fin-cfo', 'CFO Desk', 280, 240, 0, 'desk_l', 'laptop', 'executive_chair', 16),
-    makeWorkstation('f-fin-an1', 'Finance Analyst Desk', 280, 540, 0, 'desk_straight', 'desktop_dual', 'office_chair', 19),
+    // Finance & Accounting Wing (west)
+    makeWorkstation('f-fin-cfo', 'CFO Desk', 240, 230, 0, 'desk_l', 'laptop', 'executive_chair', 16),
+    makeWorkstation('f-fin-acc1', 'Accounting Lead Desk', 440, 240, 180, 'desk_small', 'desktop_dual', 'office_chair', 41),
+    makeWorkstation('f-fin-an1', 'Finance Analyst Desk', 240, 560, 0, 'desk_straight', 'desktop_dual', 'office_chair', 19),
+    makeWorkstation('f-fin-acc2', 'Accounts Payable Desk', 440, 560, 0, 'desk_small', 'desktop_single', 'office_chair', 42),
     // HR Wing (east)
     makeWorkstation('f-hr-dir', 'HR Director Desk', 840, 240, 0, 'desk_l', 'laptop', 'executive_chair', 17),
     makeWorkstation('f-hr-rec', 'HR Recruiter Desk', 840, 540, 0, 'desk_straight', 'laptop', 'office_chair', 18),
-    makeItem('f-fin-plant', 'Suite Plant', 'plant', 580, 150, 0),
+    makeItem('f-fin-plant', 'Suite Plant', 'plant', 640, 150, 0),
     makeItem('f-fin-door-main', 'Suite Main Door', 'door', 580, 740, 0),
     makeItem('f-fin-door-hr', 'HR Partition Door', 'door', 580, 480, 90),
     makeItem('f-fin-win1', 'Finance Window', 'window', 280, 100, 0),
@@ -334,14 +491,14 @@ $layouts['Finance & HR Suite'] = [
 $aiFurniture = [
     // GPU Compute Cold-Aisle Cage (west wing behind acoustic glass)
     makeItem('f-ai-r1', 'GPU Cluster Rack 01', 'rack_cabinet', 180, 250, 0, 6),
-    makeItem('f-ai-r2', 'NVMe Storage Rack 02', 'rack_cabinet', 280, 250, 0),
-    makeItem('f-ai-r3', 'InfiniBand Core Rack 03', 'rack_cabinet', 380, 250, 0),
+    makeItem('f-ai-r2', 'NVMe Storage Rack 02', 'rack_cabinet', 280, 250, 0, 43),
+    makeItem('f-ai-r3', 'InfiniBand Core Rack 03', 'rack_cabinet', 380, 250, 0, 44),
     makeItem('f-ai-ac1', 'Liquid-Assist CRAC A', 'ac_unit', 120, 560, 0),
     makeItem('f-ai-ac2', 'Liquid-Assist CRAC B', 'ac_unit', 310, 715, 90),
     // ML Research Lab (east wing)
     makeWorkstation('f-ai-dev1', 'ML Researcher 1', 740, 240, 180, 'desk_straight', 'desktop_dual', 'executive_chair', 9),
     makeWorkstation('f-ai-dev2', 'ML Researcher 2', 960, 240, 180, 'desk_straight', 'desktop_dual', 'executive_chair', 13),
-    makeWorkstation('f-ai-bench', 'Benchmarking Bench', 1060, 600, 0, 'desk_small', 'laptop', 'office_chair', null),
+    makeWorkstation('f-ai-bench', 'Benchmarking Bench', 1060, 600, 0, 'desk_small', 'laptop', 'office_chair', 45),
     // Round Research Huddle Table
     makeItem('f-ai-huddle', 'Research Huddle Table', 'desk_round', 750, 560, 0),
     makeItem('f-ai-hchairs', 'Huddle Chairs', 'meeting_chairs_4', 750, 560, 0),
@@ -384,8 +541,8 @@ $uxFurniture = [
     makeWorkstation('f-ux-cad2', 'CAD Architect Desk 2', 460, 540, 180, 'desk_straight', 'desktop_dual', 'executive_chair', 11),
     makeItem('f-ux-div1', 'Studio Pod Divider 1', 'office_partition_160', 260, 590, 0),
     makeItem('f-ux-div2', 'Studio Pod Divider 2', 'office_partition_160', 460, 590, 0),
-    makeWorkstation('f-ux-proto', 'Prototype Testing Desk', 260, 640, 0, 'desk_straight', 'laptop', 'office_chair', null),
-    makeWorkstation('f-ux-print', 'Plotter & Print Station', 460, 640, 0, 'desk_small', 'printer_unit', 'none', null),
+    makeWorkstation('f-ux-proto', 'Prototype Testing Desk', 260, 640, 0, 'desk_straight', 'macbook', 'office_chair', 46),
+    makeWorkstation('f-ux-print', 'Plotter & Print Station', 460, 640, 0, 'desk_small', 'printer_unit', 'none', 47),
     // Design Critique Table (NE)
     makeItem('f-ux-critique', 'Design Critique Table', 'meeting_table', 960, 250, 0),
     makeItem('f-ux-cchairs', 'Critique Chairs', 'meeting_chairs_6', 960, 250, 0),
@@ -434,16 +591,16 @@ $nocFurniture = [
     makeItem('f-noc-vw2', 'Video Wall Center', 'monitor_wall', 510, 98, 0),
     makeItem('f-noc-vw3', 'Video Wall Right', 'monitor_wall', 720, 98, 0),
     // Tier 1 Operator Consoles facing Video Wall
-    makeWorkstation('f-noc-op1', 'NOC Console 01', 300, 300, 0, 'desk_straight', 'desktop_dual', 'executive_chair', null),
-    makeWorkstation('f-noc-op2', 'NOC Console 02', 510, 300, 0, 'desk_straight', 'desktop_dual', 'executive_chair', null),
+    makeWorkstation('f-noc-op1', 'NOC Console 01', 300, 300, 0, 'desk_straight', 'desktop_dual', 'executive_chair', 48),
+    makeWorkstation('f-noc-op2', 'NOC Console 02', 510, 300, 0, 'desk_straight', 'desktop_dual', 'executive_chair', 49),
     makeWorkstation('f-noc-op3', 'NOC Console 03', 720, 300, 0, 'desk_straight', 'desktop_dual', 'executive_chair', null),
     // Tier 2 Senior Incident Analyst Consoles
-    makeWorkstation('f-noc-sr1', 'Senior Analyst Console 04', 380, 540, 0, 'desk_straight', 'desktop_dual', 'executive_chair', null),
+    makeWorkstation('f-noc-sr1', 'Senior Analyst Console 04', 380, 540, 0, 'desk_straight', 'desktop_dual', 'executive_chair', 50),
     makeWorkstation('f-noc-sr2', 'Senior Analyst Console 05', 640, 540, 0, 'desk_straight', 'desktop_dual', 'executive_chair', null),
     // East Telecom & Core Routing Bay (behind glass wall)
-    makeItem('f-noc-r1', 'Core Router Rack A', 'rack_cabinet', 1040, 200, 0),
-    makeItem('f-noc-r2', 'Firewall & Patch Rack B', 'rack_cabinet', 1140, 200, 0),
-    makeWorkstation('f-noc-patch', 'Telemetry Diagnostic Desk', 1090, 440, 0, 'desk_small', 'laptop', 'office_chair', null),
+    makeItem('f-noc-r1', 'Core Router Rack A', 'rack_cabinet', 1040, 200, 0, 51),
+    makeItem('f-noc-r2', 'Firewall & Patch Rack B', 'rack_cabinet', 1140, 200, 0, 52),
+    makeWorkstation('f-noc-patch', 'Telemetry Diagnostic Desk', 1090, 440, 0, 'desk_small', 'laptop', 'office_chair', 53),
     makeItem('f-noc-ac', 'Telecom CRAC Unit', 'ac_unit', 1195, 650, 0),
     // Amenities & Decor
     makeItem('f-noc-cooler', 'Water Dispenser', 'water_cooler', 140, 735, 0),
@@ -477,16 +634,16 @@ $whFurniture = [
     // Dispatch & Inventory Office (west)
     makeWorkstation('f-wh-disp', 'Dispatch Control Desk', 240, 240, 0, 'desk_l', 'desktop_dual', 'office_chair', 29),
     makeWorkstation('f-wh-inv', 'Inventory Control Desk', 250, 540, 0, 'desk_straight', 'desktop_dual', 'office_chair', 30),
-    makeWorkstation('f-wh-print', 'Manifest & Label Printer', 470, 540, 0, 'desk_small', 'printer_unit', 'none', null),
+    makeWorkstation('f-wh-print', 'Manifest & Label Printer', 470, 540, 0, 'desk_small', 'printer_unit', 'none', 54),
     makeItem('f-wh-brief', 'Driver Check-In Table', 'desk_round', 470, 240, 0),
     makeItem('f-wh-bchair1', 'Check-In Chair North', 'office_chair', 470, 155, 180),
     makeItem('f-wh-bchair2', 'Check-In Chair South', 'office_chair', 470, 325, 0),
     makeItem('f-wh-cooler', 'Water Dispenser', 'water_cooler', 135, 695, 0),
     makeItem('f-wh-plant', 'Office Plant', 'plant', 560, 135, 0),
     // Staging & Receiving Bay (east)
-    makeWorkstation('f-wh-pack1', 'Packing Bench North', 780, 260, 90, 'desk_straight', 'laptop', 'none', null),
-    makeWorkstation('f-wh-pack2', 'Packing Bench South', 780, 520, 90, 'desk_straight', 'printer_unit', 'none', null),
-    makeItem('f-wh-rack', 'RF Scanner & Net Cabinet', 'rack_cabinet', 1150, 160, 0),
+    makeWorkstation('f-wh-pack1', 'Packing Bench North', 780, 260, 90, 'desk_straight', 'laptop', 'none', 55),
+    makeWorkstation('f-wh-pack2', 'Packing Bench South', 780, 520, 90, 'desk_straight', 'printer_unit', 'none', 56),
+    makeItem('f-wh-rack', 'RF Scanner & Net Cabinet', 'rack_cabinet', 1150, 160, 0, 57),
     makeItem('f-wh-board', 'Dispatch Status Display', 'monitor_wall', 930, 98, 0),
     // Doors & Windows
     makeItem('f-wh-door-main', 'Office Entry Door', 'door', 320, 760, 0),
