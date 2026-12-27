@@ -21,6 +21,7 @@ import {
   renderAssignedHardware,
   bindLayoutConfigControls,
 } from './panels/layout-config-panel.js';
+import { fadeOutFocusHighlights } from './utils/focus-highlight.js';
 
 export { renderHostDetails, openAssetMicroEdit, renderAssignedHardware };
 
@@ -69,11 +70,38 @@ export function refreshExplorer() {
   }
 }
 
-function clearViewSelectionRings() {
+function clearViewSelectionRings(animate = false) {
   const layer = getLayerFurniture();
   if (!layer) return;
-  layer.find('.view-selection-ring').forEach((r) => r.destroy());
-  layer.getLayer()?.batchDraw();
+
+  const rings = layer.find('.view-selection-ring');
+  if (!animate) {
+    rings.forEach((r) => r.destroy());
+    layer.find('.view-selection-ring-fading').forEach((r) => r.destroy());
+    layer.getLayer()?.batchDraw();
+    return;
+  }
+
+  // Smooth musical Release (~420ms EaseOut) instead of hard snap-off
+  rings.forEach((ring) => {
+    ring.name('view-selection-ring-fading');
+    if (ring.getStage()) {
+      new Konva.Tween({
+        node: ring,
+        duration: 0.42,
+        opacity: 0,
+        scaleX: 1.03,
+        scaleY: 1.03,
+        easing: Konva.Easings.EaseOut,
+        onFinish: () => {
+          ring.destroy();
+          layer.getLayer()?.batchDraw();
+        },
+      }).play();
+    } else {
+      ring.destroy();
+    }
+  });
 }
 
 export function selectNodeById(nodeId) {
@@ -135,21 +163,50 @@ export function selectNodeById(nodeId) {
       tr.getLayer()?.batchDraw();
 
       const localRect = node.getClientRect({ skipShadow: true, relativeTo: node.getParent() });
+      const pad = 5;
+      const w = localRect.width + pad * 2;
+      const h = localRect.height + pad * 2;
+      const cx = localRect.x + localRect.width / 2;
+      const cy = localRect.y + localRect.height / 2;
+
       const ring = new Konva.Rect({
-        x: localRect.x - 5,
-        y: localRect.y - 5,
-        width: localRect.width + 10,
-        height: localRect.height + 10,
+        x: cx,
+        y: cy,
+        offsetX: w / 2,
+        offsetY: h / 2,
+        width: w,
+        height: h,
         stroke: '#961B7E',
         strokeWidth: 2,
-        cornerRadius: 8,
-        fill: 'rgba(150, 27, 126, 0.06)',
+        cornerRadius: 9,
+        fill: 'rgba(150, 27, 126, 0.08)',
+        shadowColor: '#961B7E',
+        shadowBlur: 10,
+        shadowOpacity: 0.2,
+        opacity: 0,
+        scaleX: 1.04,
+        scaleY: 1.04,
         name: 'view-selection-ring',
         listening: false,
       });
       node.getParent()?.add(ring);
       ring.moveToBottom();
       node.getLayer()?.batchDraw();
+
+      // Snappy ADSR Attack (110ms StrongEaseOut)
+      if (ring.getStage()) {
+        new Konva.Tween({
+          node: ring,
+          duration: 0.11,
+          opacity: 1,
+          scaleX: 1,
+          scaleY: 1,
+          easing: Konva.Easings.StrongEaseOut,
+        }).play();
+      } else {
+        ring.opacity(1);
+        ring.scale({ x: 1, y: 1 });
+      }
     }
 
     updatePropertiesPanel(node, { onOpenLayoutConfig: openAssetMicroEdit });
@@ -179,7 +236,8 @@ export function selectNodeById(nodeId) {
 export function clearSelection() {
   selectedNodeId = null;
   mapStore.setSelectedNodeId(null);
-  clearViewSelectionRings();
+  clearViewSelectionRings(true);
+  fadeOutFocusHighlights(getLayerFurniture());
   import('./tools/wall-handles.js').then(({ clearWallVertexHandles }) => clearWallVertexHandles());
   getTransformer().nodes([]);
   getTransformer().getLayer()?.batchDraw();

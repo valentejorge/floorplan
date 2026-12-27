@@ -70,7 +70,13 @@ export function captureThumbnail() {
           group.cache();
         }
       }
-      if ((group.name() === 'view-selection-ring' || group.name() === 'fp-focus-reticle') && group.visible()) {
+      if (
+        (group.name() === 'view-selection-ring' ||
+          group.name() === 'view-selection-ring-fading' ||
+          group.name() === 'fp-focus-reticle' ||
+          group.name() === 'fp-focus-reticle-fading') &&
+        group.visible()
+      ) {
         hiddenOverlays.push({ node: group, parent: null });
         group.visible(false);
       }
@@ -85,7 +91,14 @@ export function captureThumbnail() {
 
     layers.forEach((layer) => {
       layer.getChildren().forEach((node) => {
-        if (!node.visible() || node.name() === 'view-selection-ring') return;
+        if (
+          !node.visible() ||
+          node.name() === 'view-selection-ring' ||
+          node.name() === 'view-selection-ring-fading' ||
+          node.name() === 'fp-focus-reticle' ||
+          node.name() === 'fp-focus-reticle-fading'
+        )
+          return;
         const box = node.getClientRect({ skipTransform: false, skipShadow: true });
         if (box.width > 0 && box.height > 0) {
           if (box.x < minX) minX = box.x;
@@ -357,7 +370,13 @@ export function getMapBoundingBox() {
   const layers = [zonesLayer, wallsLayer, furnitureLayer].filter(Boolean);
   layers.forEach((layer) => {
     layer.getChildren().forEach((node) => {
-      if (node.name() === 'view-selection-ring') return;
+      if (
+        node.name() === 'view-selection-ring' ||
+        node.name() === 'view-selection-ring-fading' ||
+        node.name() === 'fp-focus-reticle' ||
+        node.name() === 'fp-focus-reticle-fading'
+      )
+        return;
 
       if (stage && typeof node.getClientRect === 'function') {
         const rect = node.getClientRect({ skipShadow: true, relativeTo: stage });

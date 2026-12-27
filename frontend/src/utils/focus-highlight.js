@@ -21,11 +21,37 @@ export function computeRippleScale(width, height, expandPx = 28) {
 }
 
 /**
+ * Gently releases any active focus sonar on `layer` (smooth ADSR release).
+ *
+ * @param {Konva.Layer|null} layer
+ */
+export function fadeOutFocusHighlights(layer) {
+  if (!layer) return;
+  layer.find('.fp-focus-reticle').forEach((node) => {
+    node.name('fp-focus-reticle-fading');
+    if (node.getStage()) {
+      new Konva.Tween({
+        node,
+        duration: 0.3,
+        opacity: 0,
+        easing: Konva.Easings.EaseOut,
+        onFinish: () => {
+          node.destroy();
+          layer.batchDraw();
+        },
+      }).play();
+    } else {
+      node.destroy();
+    }
+  });
+}
+
+/**
  * Displays a refined multi-wave contour sonar ping around `node` on `layer`.
- * Designed to pull the eye immediately at full-room Fit view without jarring
- * camera zoom: three staggered rounded-contour waves radiate smoothly outward
- * from the exact asset footprint with StrongEaseOut while the desk itself
- * holds a calm tinted highlight.
+ * Shaped with a sound-design ADSR envelope:
+ * - Fast Attack (~85ms StrongEaseOut) locks attention onto the exact desk/rack
+ * - Calm Sustain while 3 staggered contour ripples radiate smoothly outward
+ * - Musical Release (~800ms EaseOut) dissolves cleanly back to the floorplan
  *
  * @param {Konva.Node} node
  * @param {Konva.Layer} layer
@@ -36,6 +62,7 @@ export function highlightFocusNode(node, layer) {
 
   // Clear any prior ping so rapid clicks stay clean
   layer.find('.fp-focus-reticle').forEach((existing) => existing.destroy());
+  layer.find('.fp-focus-reticle-fading').forEach((existing) => existing.destroy());
 
   const rect = node.getClientRect({ skipShadow: true, relativeTo: layer });
   const pad = 6;
@@ -52,7 +79,7 @@ export function highlightFocusNode(node, layer) {
     listening: false,
   });
 
-  // Soft target glow right on the asset footprint so it stays anchored during waves
+  // Soft target glow with fast Attack (85ms) and long smooth Release (800ms)
   const coreGlow = new Konva.Rect({
     x: -w / 2,
     y: -h / 2,
@@ -65,7 +92,7 @@ export function highlightFocusNode(node, layer) {
     shadowColor: BRAND_COLOR,
     shadowBlur: 14,
     shadowOpacity: 0.35,
-    opacity: 0.95,
+    opacity: 0,
     listening: false,
   });
   container.add(coreGlow);
@@ -73,28 +100,36 @@ export function highlightFocusNode(node, layer) {
   layer.add(container);
   layer.batchDraw();
 
-  // Gently dissolve core glow once the sonar waves settle
+  // Attack phase (fast 85ms)
+  new Konva.Tween({
+    node: coreGlow,
+    duration: 0.085,
+    opacity: 0.95,
+    easing: Konva.Easings.StrongEaseOut,
+  }).play();
+
+  // Release phase (slow smooth 800ms tail after waves pass)
   setTimeout(() => {
-    if (!container.getStage()) return;
+    if (!container.getStage() || container.name() !== 'fp-focus-reticle') return;
     new Konva.Tween({
       node: coreGlow,
-      duration: 0.65,
+      duration: 0.8,
       opacity: 0,
-      easing: Konva.Easings.EaseInOut,
+      easing: Konva.Easings.EaseOut,
     }).play();
-  }, 1150);
+  }, 950);
 
-  // Three staggered contour sonar waves readable even at full-room Fit zoom
+  // Three staggered contour sonar waves readable at full-room Fit view
   const waves = [
-    { delay: 0,   expandPx: 34, duration: 0.9,  fillOpacity: 0.16, strokeWidth: 2.4 },
-    { delay: 260, expandPx: 44, duration: 0.95, fillOpacity: 0.10, strokeWidth: 2.0 },
-    { delay: 520, expandPx: 54, duration: 1.0,  fillOpacity: 0.05, strokeWidth: 1.5 },
+    { delay: 0,   expandPx: 34, duration: 0.95, fillOpacity: 0.16, strokeWidth: 2.4 },
+    { delay: 250, expandPx: 44, duration: 1.05, fillOpacity: 0.10, strokeWidth: 2.0 },
+    { delay: 500, expandPx: 54, duration: 1.15, fillOpacity: 0.05, strokeWidth: 1.5 },
   ];
 
   let completed = 0;
   waves.forEach((wave) => {
     setTimeout(() => {
-      if (!container.getStage()) return;
+      if (!container.getStage() || container.name() !== 'fp-focus-reticle') return;
       const ripple = new Konva.Rect({
         x: -w / 2,
         y: -h / 2,

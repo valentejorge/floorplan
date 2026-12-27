@@ -173,8 +173,23 @@ export function bindToolsToStage() {
           break;
         }
       }
-      if (node && node.id()) selectNodeById(node.id());
-      else clearSelection();
+      if (node && node.id()) {
+        const data = node.getAttr('entityData') || {};
+        const isBackgroundSurface =
+          data.layer === 'floor' ||
+          data.layer === 'architecture' ||
+          Boolean(data.wallType) ||
+          node.name() === 'floor_zone' ||
+          node.name() === 'wall';
+
+        if (isBackgroundSurface) {
+          clearSelection();
+        } else {
+          selectNodeById(node.id());
+        }
+      } else {
+        clearSelection();
+      }
       return;
     }
 
@@ -274,7 +289,10 @@ export function bindToolsToStage() {
       }
     }
 
-    if (!editing) return;
+    if (!editing) {
+      if (e.key === 'Escape') clearSelection();
+      return;
+    }
 
     // Hold Spacebar from ANY tool (including Select!) to temporarily pan without touching objects
     if (e.code === 'Space') {
