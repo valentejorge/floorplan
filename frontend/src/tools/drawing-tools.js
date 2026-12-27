@@ -14,7 +14,7 @@ import {
   GRID_SIZE,
 } from '../engine.js';
 import { mapStore } from '../state/map-store.js';
-import { buildFurnitureNode } from '../furniture.js';
+import { buildFurnitureNode, WALL_SHADOW_PRESETS } from '../furniture.js';
 import { skinManager } from '../skins.js';
 import { commitHistory } from '../history.js';
 import { refreshExplorer, selectNodeById } from '../explorer.js';
@@ -192,6 +192,7 @@ export function handleWallDown(e) {
     wallStartPos = { x: resolved.x, y: resolved.y };
     const style = WALL_STYLES[wallType] || WALL_STYLES.exterior;
     const id = 'w-' + Date.now();
+    const wallPreset = WALL_SHADOW_PRESETS[wallType] || WALL_SHADOW_PRESETS.exterior;
     const line = new Konva.Line({
       points: [resolved.x, resolved.y, resolved.x, resolved.y],
       stroke: style.stroke,
@@ -202,9 +203,10 @@ export function handleWallDown(e) {
       opacity: style.opacity,
       id,
       name: 'wall',
-      shadowColor: wallType === 'glass' ? 'rgba(56, 189, 248, 0.35)' : wallType === 'interior' ? 'rgba(15, 23, 42, 0.20)' : 'rgba(15, 23, 42, 0.30)',
-      shadowBlur: wallType === 'exterior' ? 16 : wallType === 'interior' ? 10 : 8,
-      shadowOffset: wallType === 'exterior' ? { x: 5, y: 7 } : wallType === 'interior' ? { x: 3, y: 4 } : { x: 2, y: 3 },
+      shadowColor: wallPreset.shadowColor,
+      shadowBlur: wallPreset.shadowBlur,
+      shadowOffsetX: wallPreset.shadowOffsetX,
+      shadowOffsetY: wallPreset.shadowOffsetY,
     });
     line.setAttr('entityData', { id, name: 'New Wall', wallType, layer: 'architecture' });
     getLayerArchitecture().add(line);

@@ -15,6 +15,8 @@ import {
   duplicateSelectedNodes,
 } from '../tools/selection-tools.js';
 
+let isInteracting = false;
+
 /**
  * Pure positioning math keeping the floating action bar centered above the selection,
  * flipping below if too close to the top edge, and clamping away from the right studio dock.
@@ -23,16 +25,18 @@ import {
  * @param {{width: number, height: number}} canvasSize
  * @param {{width: number, height: number}} barSize
  * @param {number} [rightDockWidth=292]
+ * @param {number} [verticalGap=12]
  * @returns {{left: number, top: number}}
  */
 export function computeSelectionBarPosition(
   selectionRect,
   canvasSize,
   barSize,
-  rightDockWidth = 292
+  rightDockWidth = 292,
+  verticalGap = 12
 ) {
   const margin = 12;
-  const gap = 12;
+  const gap = verticalGap;
   const maxRight = Math.max(margin + barSize.width, canvasSize.width - rightDockWidth - margin);
 
   const idealLeft = selectionRect.x + selectionRect.width / 2 - barSize.width / 2;
@@ -48,15 +52,15 @@ export function computeSelectionBarPosition(
   return { left: Math.round(left), top: Math.round(top) };
 }
 
-function getNodesClientBounds(nodes) {
+export function getNodesClientBounds(nodes) {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
 
   nodes.forEach((node) => {
-    const r = node.getClientRect();
-    if (r.width >= 0 && r.height >= 0) {
+    const r = node.getClientRect({ skipShadow: true });
+    if (r && r.width >= 0 && r.height >= 0) {
       if (r.x < minX) minX = r.x;
       if (r.y < minY) minY = r.y;
       if (r.x + r.width > maxX) maxX = r.x + r.width;
@@ -66,6 +70,17 @@ function getNodesClientBounds(nodes) {
 
   if (minX === Infinity) return null;
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+/**
+ * Smoothly fades the floating selection bar out during active drag/rotate gestures
+ * so it never bounces while transforming, then reveals it calmly once released.
+ */
+export function setSelectionBarInteracting(active) {
+  isInteracting = Boolean(active);
+  const bar = document.getElementById('selection-action-bar');
+  if (!bar) return;
+  bar.classList.toggle('is-interacting', isInteracting);
 }
 
 function buildSingleSelectionHtml(node) {
@@ -167,33 +182,53 @@ export function updateSelectionBar() {
   const nodes = isEditing && tr ? tr.nodes() : [];
 
   if (!isEditing || nodes.length === 0) {
+    isInteracting = false;
+    bar.classList.remove('visible', 'is-interacting');
     bar.style.display = 'none';
-    bar.classList.remove('visible');
+    return;
+  }
+
+  // Keep bar calmly faded out without repositioning mid-drag or mid-rotation
+  if (isInteracting) {
+    bar.classList.add('is-interacting');
     return;
   }
 
   const bounds = getNodesClientBounds(nodes);
   if (!bounds) {
+    bar.classList.remove('visible', 'is-interacting');
     bar.style.display = 'none';
     return;
   }
+
+  const wasHidden = bar.style.display === 'none' || !bar.classList.contains('visible');
 
   bar.innerHTML =
     nodes.length === 1 ? buildSingleSelectionHtml(nodes[0]) : buildMultiSelectionHtml(nodes.length);
 
   bar.style.display = 'flex';
-  bar.classList.add('visible');
+  bar.classList.remove('is-interacting');
+
+  const hasRotater = Boolean(tr && typeof tr.rotateEnabled === 'function' && tr.rotateEnabled());
+  const verticalGap = hasRotater ? 38 : 12;
 
   const barRect = bar.getBoundingClientRect();
   const pos = computeSelectionBarPosition(
     bounds,
     { width: canvasArea.clientWidth || 1000, height: canvasArea.clientHeight || 700 },
     { width: barRect.width || 240, height: barRect.height || 36 },
-    292
+    292,
+    verticalGap
   );
 
   bar.style.left = `${pos.left}px`;
   bar.style.top = `${pos.top}px`;
+
+  if (wasHidden) {
+    // Force reflow so opacity/transform transitions ease in smoothly from hidden state
+    void bar.offsetHeight;
+  }
+  bar.classList.add('visible');
 }
 
 function handleActionClick(action) {
@@ -250,13 +285,9 @@ function handleActionClick(action) {
     const delta = action === 'rotate-cw' ? 90 : -90;
     const nextRot = ((Math.round(node.rotation()) + delta) % 360 + 360) % 360;
     node.rotation(nextRot);
-    // Keep any asset label horizontal & shadow light angle consistent
+    // Keep any asset label horizontal
     const labelGroup = node.findOne?.('.asset-label-group');
     if (labelGroup) labelGroup.rotation(-nextRot);
-    import('../furniture.js').then(({ syncNodeShadowDirection }) => {
-      syncNodeShadowDirection(node);
-      requestRender();
-    });
     requestRender();
     commitHistory();
     updateSelectionBar();
@@ -292,10 +323,32 @@ export function bindSelectionBar() {
 
   const stage = getStage();
   if (stage) {
-    stage.on('dragmove.selbar wheel.selbar dragend.selbar', updateSelectionBar);
+    stage.on('wheel.selbar', updateSelectionBar);
+    stage.on('dragstart.selbar', (e) => {
+      if (e.target !== stage) {
+        setSelectionBarInteracting(true);
+      }
+    });
+    stage.on('dragmove.selbar', (e) => {
+      if (e.target === stage) {
+        updateSelectionBar();
+      }
+    });
+    stage.on('dragend.selbar', (e) => {
+      if (e.target !== stage) {
+        setSelectionBarInteracting(false);
+      }
+      updateSelectionBar();
+    });
   }
   const tr = getTransformer();
   if (tr) {
-    tr.on('transform.selbar dragmove.selbar', updateSelectionBar);
+    tr.on('transformstart.selbar dragstart.selbar', () => {
+      setSelectionBarInteracting(true);
+    });
+    tr.on('transformend.selbar dragend.selbar', () => {
+      setSelectionBarInteracting(false);
+      updateSelectionBar();
+    });
   }
 }

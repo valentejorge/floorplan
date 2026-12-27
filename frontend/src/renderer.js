@@ -1,14 +1,26 @@
 import Konva from 'konva';
-import { getStage, zonesLayer, wallsLayer, furnitureLayer, requestRender, animateMapEntrance, syncAdaptiveLabels } from './engine.js';
+import {
+  getStage,
+  zonesLayer,
+  wallsLayer,
+  furnitureLayer,
+  globalTransformer,
+  getOverlayLayer,
+  requestRender,
+  animateMapEntrance,
+  syncAdaptiveLabels,
+} from './engine.js';
 import { skinManager } from './skins.js';
 import {
   buildFurnitureNode,
-  getShadowProps,
   getSurfaceShadowProps,
   ASSET_HEIGHT_CM,
   DEFAULT_HEIGHT_CM,
+  SURFACE_DEVICE_TYPES,
+  WALL_SHADOW_PRESETS,
 } from './furniture.js';
-import { mapStore } from './state/map-store.js';
+import { mapStore, EVENTS } from './state/map-store.js';
+import { emit } from './event-bus.js';
 import { escapeHtml } from './utils/dom.js';
 import {
   computeTooltipPosition,
@@ -27,7 +39,7 @@ export function repopulateAssetsExplorer() {
   });
 }
 
-export function loadMapData(data, isInitial = true) {
+export function loadMapData(data, isInitial = true, entranceOptions = {}) {
   const emptyStateOverlay = document.getElementById('empty-state-overlay');
   
   if (!data || (!data.id && (!data.room_data || !data.room_data.id))) {
@@ -42,17 +54,20 @@ export function loadMapData(data, isInitial = true) {
   mapStore.setRoom({ room_data: currentRoomData, assets: currentAssets });
   const architecture = data.architecture || data;
 
-  // Clear existing objects & view overlays
-  import('./engine.js').then(({ globalTransformer, getOverlayLayer }) => {
-    if (globalTransformer) globalTransformer.nodes([]);
-    const overlay = getOverlayLayer();
-    if (overlay) {
-      overlay
-        .find('.view-selection-ring, .view-selection-ring-fading, .fp-focus-reticle, .fp-focus-reticle-fading')
-        .forEach((n) => n.destroy());
-      overlay.batchDraw();
-    }
-  });
+  // Synchronously clear existing selection & view overlays before drawing new room
+  if (globalTransformer) {
+    globalTransformer.nodes([]);
+    globalTransformer.getLayer()?.batchDraw();
+  }
+  mapStore.setSelectedNodeId(null);
+  emit(EVENTS.SELECTION_CHANGED, null);
+  const overlay = getOverlayLayer();
+  if (overlay) {
+    overlay
+      .find('.view-selection-ring, .view-selection-ring-fading, .fp-focus-reticle, .fp-focus-reticle-fading')
+      .forEach((n) => n.destroy());
+    overlay.batchDraw();
+  }
   
   zonesLayer.destroyChildren();
   wallsLayer.destroyChildren();
@@ -86,51 +101,26 @@ export function loadMapData(data, isInitial = true) {
   // 2. Render Walls
   if (architecture.walls) {
     architecture.walls.forEach(wall => {
-      let strokeColor = '#1e293b';
-      let strokeWidth = 10;
-      let opacity = 1;
-      let dash = [];
-      let shadowColor = 'rgba(15, 23, 42, 0.30)';
-      let shadowBlur = 16;
-      let shadowOffsetX = 5;
-      let shadowOffsetY = 7;
-
-      if (wall.wallType === 'interior') {
-        strokeColor = '#64748b';
-        strokeWidth = 5;
-        shadowBlur = 10;
-        shadowOffsetX = 3;
-        shadowOffsetY = 4;
-        shadowColor = 'rgba(15, 23, 42, 0.20)';
-      } else if (wall.wallType === 'glass') {
-        strokeColor = 'rgba(56, 189, 248, 0.95)';
-        strokeWidth = 4;
-        dash = [10, 6];
-        opacity = 0.85;
-        shadowColor = 'rgba(56, 189, 248, 0.35)';
-        shadowBlur = 8;
-        shadowOffsetX = 2;
-        shadowOffsetY = 3;
-      }
+      const preset = WALL_SHADOW_PRESETS[wall.wallType] || WALL_SHADOW_PRESETS.exterior;
 
       const line = new Konva.Line({
         points: wall.points,
-        stroke: strokeColor,
-        strokeWidth: strokeWidth,
-        dash: dash,
+        stroke: preset.stroke,
+        strokeWidth: preset.strokeWidth,
+        dash: preset.dash,
         lineCap: 'round',
         lineJoin: 'round',
-        opacity: opacity,
+        opacity: preset.opacity,
         id: wall.id,
         name: 'wall',
         perfectDrawEnabled: false,
         listening: false,
         scaleX: wall.scaleX || 1,
         scaleY: wall.scaleY || 1,
-        shadowColor: shadowColor,
-        shadowBlur: shadowBlur,
-        shadowOffsetX: shadowOffsetX,
-        shadowOffsetY: shadowOffsetY,
+        shadowColor: preset.shadowColor,
+        shadowBlur: preset.shadowBlur,
+        shadowOffsetX: preset.shadowOffsetX,
+        shadowOffsetY: preset.shadowOffsetY,
         shadowEnabled: true
       });
       line.setAttr('entityData', { id: wall.id, name: wall.name || 'Wall', wallType: wall.wallType, locked: Boolean(wall.locked), layer: 'architecture' });
@@ -191,7 +181,7 @@ export function loadMapData(data, isInitial = true) {
   requestRender();
   
   if (isInitial) {
-    animateMapEntrance();
+    animateMapEntrance(entranceOptions);
   }
   
   import('./explorer.js').then(({ refreshExplorer }) => {
@@ -203,7 +193,6 @@ export function renderAssetContent(group, asset, skinManager) {
   group.destroyChildren();
 
   let th = 40; // Default bounding box height for labels
-  const groupRot = group.rotation?.() || 0;
 
   if (asset.layout) {
     // Measure table height first so chair/device offsets stay accurate
@@ -246,7 +235,7 @@ export function renderAssetContent(group, asset, skinManager) {
     if (asset.layout.device_y !== undefined) dy = asset.layout.device_y;
     if (asset.layout.device_r !== undefined) dr = asset.layout.device_r;
 
-    // 1. Render Chair Layer FIRST (beneath desk so chair tucks cleanly under table with zero shadow bleed)
+    // 1. Render Chair Layer FIRST (beneath desk; ground shadow is rendered in the floor shadow pass)
     if (asset.layout.chair && asset.layout.chair !== 'none') {
       const imgData = skinManager.getImage(asset.layout.chair);
       if (imgData) {
@@ -257,8 +246,9 @@ export function renderAssetContent(group, asset, skinManager) {
           width: imgData.width,
           height: imgData.height,
           perfectDrawEnabled: false,
-          ...getShadowProps(chairHeight, groupRot + cr)
+          shadowEnabled: false,
         });
+        chairNode.setAttr('shadowMode', 'floor');
         chairNode.setAttr('shadowHeightCm', chairHeight);
         const chairGroup = new Konva.Group({ x: cx, y: cy, rotation: cr });
         chairNode.position({ x: -imgData.width / 2, y: -imgData.height / 2 });
@@ -267,7 +257,7 @@ export function renderAssetContent(group, asset, skinManager) {
       }
     }
 
-    // 2. Render Table Layer (over chair base, casting crisp grounded floor shadow)
+    // 2. Render Table Layer (over chair base; ground shadow is rendered in the floor shadow pass)
     if (tableImgData) {
       const tableType = asset.layout.table || asset.type || 'desk_straight';
       const tableHeight = ASSET_HEIGHT_CM[tableType] ?? DEFAULT_HEIGHT_CM;
@@ -278,13 +268,14 @@ export function renderAssetContent(group, asset, skinManager) {
         x: -tableImgData.width / 2,
         y: -tableImgData.height / 2,
         perfectDrawEnabled: false,
-        ...getShadowProps(tableHeight, groupRot)
+        shadowEnabled: false,
       });
+      tableNode.setAttr('shadowMode', 'floor');
       tableNode.setAttr('shadowHeightCm', tableHeight);
       group.add(tableNode);
     }
 
-    // 3. Render Device Layer ON TOP with tight tabletop contact shadow (no hovering)
+    // 3. Render Device Layer ON TOP with crisp directional tabletop contact shadow
     if (asset.layout.device && asset.layout.device !== 'none') {
       const imgData = skinManager.getImage(asset.layout.device);
       if (imgData) {
@@ -293,7 +284,7 @@ export function renderAssetContent(group, asset, skinManager) {
           width: imgData.width,
           height: imgData.height,
           perfectDrawEnabled: false,
-          ...getSurfaceShadowProps(groupRot + dr)
+          ...getSurfaceShadowProps(),
         });
         deviceNode.setAttr('shadowMode', 'surface');
         const deviceGroup = new Konva.Group({ x: dx, y: dy, rotation: dr });
@@ -308,6 +299,7 @@ export function renderAssetContent(group, asset, skinManager) {
     if (imgData) {
       const itemHeight = ASSET_HEIGHT_CM[asset.type] ?? DEFAULT_HEIGHT_CM;
       const isOpening = asset.type === 'door' || asset.type === 'window';
+      const isSurface = SURFACE_DEVICE_TYPES.has(asset.type);
       const simpleNode = new Konva.Image({
         image: imgData.image,
         width: imgData.width,
@@ -315,10 +307,13 @@ export function renderAssetContent(group, asset, skinManager) {
         x: -imgData.width / 2,
         y: asset.type === 'door' ? -(imgData.height - 5) : -imgData.height / 2,
         perfectDrawEnabled: false,
-        ...(isOpening ? {} : getShadowProps(itemHeight, groupRot)),
+        ...(isSurface ? getSurfaceShadowProps() : { shadowEnabled: false }),
       });
       if (!isOpening) {
-        simpleNode.setAttr('shadowHeightCm', itemHeight);
+        simpleNode.setAttr('shadowMode', isSurface ? 'surface' : 'floor');
+        if (!isSurface) {
+          simpleNode.setAttr('shadowHeightCm', itemHeight);
+        }
       }
       group.add(simpleNode);
     }

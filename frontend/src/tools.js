@@ -1,7 +1,8 @@
 /**
  * tools.js — Tool State Machine, Figma-Grade Pan/Marquee Separation & Keyboard Orchestrator
  */
-import { mapStore } from './state/map-store.js';
+import { mapStore, EVENTS } from './state/map-store.js';
+import { emit } from './event-bus.js';
 import {
   getStage,
   getLayerFurniture,
@@ -269,10 +270,6 @@ export function bindToolsToStage() {
           node.rotation(nextRot);
           const labelGroup = node.findOne?.('.asset-label-group');
           if (labelGroup) labelGroup.rotation(-nextRot);
-          import('./furniture.js').then(({ syncNodeShadowDirection }) => {
-            syncNodeShadowDirection(node);
-            node.getLayer()?.batchDraw();
-          });
           node.getLayer()?.batchDraw();
           getTransformer().getLayer()?.batchDraw();
           commitHistory();
@@ -381,6 +378,7 @@ export function bindToolsToStage() {
           const tr = getTransformer();
           tr.nodes(newNodes);
           tr.getLayer().batchDraw();
+          emit(EVENTS.SELECTION_CHANGED, newNodes.map((n) => n.id()));
           refreshExplorer();
           commitHistory();
         }
@@ -394,6 +392,7 @@ export function bindToolsToStage() {
         const tr = getTransformer();
         tr.nodes(allNodes);
         tr.getLayer().batchDraw();
+        emit(EVENTS.SELECTION_CHANGED, allNodes.map((n) => n.id()));
         e.preventDefault();
         return;
       }

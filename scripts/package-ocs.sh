@@ -20,6 +20,7 @@ REQUIRED_FILES=(
   "require/AuthGuard.php"
   "require/bootstrap_ajax.php"
   "require/MapEngine.php"
+  "cd_floorplan/cd_floorplan.php"
   "ms_floorplan/ms_floorplan.php"
   "ms_floorplan/assets/map-bundle.js"
   "ms_floorplan/assets/style.css"

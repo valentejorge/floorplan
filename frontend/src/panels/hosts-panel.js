@@ -57,7 +57,7 @@ export function renderHostDetails(hw, panel) {
         systemId
           ? `
       <div class="fp-props-actions">
-        <a href="/ocsreports/index.php?function=computer&head=1&systemid=${encodeURIComponent(systemId)}" target="_blank" rel="noopener noreferrer" class="fp-btn fp-btn--primary fp-btn--sm fp-full-w">
+        <a href="/ocsreports/index.php?function=computer&head=1&systemid=${encodeURIComponent(systemId)}" class="fp-btn fp-btn--primary fp-btn--sm fp-full-w">
           View in OCS Inventory
         </a>
       </div>`

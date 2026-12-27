@@ -5,7 +5,7 @@ import './style.css';
 
 import { mountAppShell } from './template.js';
 import { api } from './api.js';
-import { initEngine, zoomIn, zoomOut, zoomReset, zoomFit } from './engine.js';
+import { initEngine, zoomIn, zoomOut, zoomReset, zoomFit, getLayerFurniture, getOverlayLayer } from './engine.js';
 import { loadMapData } from './renderer.js';
 import { bindToolsToStage } from './tools.js';
 import { initAssetsCatalog } from './assets-catalog.js';
@@ -16,7 +16,7 @@ import { bindViewFilters } from './view-filters.js';
 import { bindToolbar, bindLegacyFurnitureModal } from './toolbar.js';
 import { bindSearch } from './search.js';
 import { bindModeToggle } from './edit-mode.js';
-import { bindExplorerControls } from './explorer.js';
+import { bindExplorerControls, selectNodeById } from './explorer.js';
 import { bindSelectionBar } from './panels/selection-bar.js';
 import { bindWallHandlesSync } from './tools/wall-handles.js';
 import { bindUnderlayControls } from './tools/underlay.js';
@@ -25,7 +25,14 @@ import { bindMapNavigator, openMapNavigator, updateBreadcrumb, getMapTree, setMa
 import { bindCreateMap } from './create-map.js';
 import { bindHistoryModal } from './history-modal.js';
 import { notify } from './notify.js';
-import { resolveInitialRoomId, getStoredRoomId, persistActiveRoomId } from './utils/room-persistence.js';
+import { highlightFocusNode } from './utils/focus-highlight.js';
+import {
+  resolveInitialRoomId,
+  resolveTargetHardwareId,
+  clearTargetHardwareIdFromUrl,
+  getStoredRoomId,
+  persistActiveRoomId,
+} from './utils/room-persistence.js';
 
 function bindCameraControls() {
   document.getElementById('btn-zoom-in')?.addEventListener('click', zoomIn);
@@ -76,13 +83,48 @@ async function init() {
       if (jsonTree.status === 'success') {
         setMapTree(jsonTree.data);
         const currentMapTree = getMapTree();
-        const initialRoomId = resolveInitialRoomId(
-          currentMapTree,
-          window.location.search,
-          getStoredRoomId()
-        );
-        
-        if (initialRoomId) {
+        const targetHwId = resolveTargetHardwareId(window.location.search);
+
+        // Deep-link support: `?hardware_id=<id>` (or `?systemid=<id>`) opens the host's room & focuses it instantly
+        let deepLinkLoaded = false;
+        if (targetHwId) {
+          try {
+            const roomJson = await api(`get_room.php?hardware_id=${targetHwId}`);
+            if (roomJson.status === 'success' && roomJson.data) {
+              loadMapData(roomJson.data, true, { instant: true });
+              const roomData = roomJson.data.room_data;
+              updateBreadcrumb(roomData.building_name, roomData.floor_name, roomData.name);
+              persistActiveRoomId(roomData.id);
+              clearTargetHardwareIdFromUrl();
+
+              const furnitureLayer = getLayerFurniture();
+              const overlayLayer = getOverlayLayer() || furnitureLayer;
+              const group = furnitureLayer?.getChildren().find((node) => {
+                const data = node.getAttr('entityData');
+                return Array.isArray(data?.assigned_hardware)
+                  && data.assigned_hardware.some((hw) => String(hw.hardware_id) === String(targetHwId));
+              });
+              if (group) {
+                selectNodeById(group.id());
+                highlightFocusNode(group, overlayLayer);
+              }
+              import('./history.js').then(({ initHistory }) => initHistory());
+              deepLinkLoaded = true;
+            }
+          } catch {
+            clearTargetHardwareIdFromUrl();
+            notify(`Host #${targetHwId} is not placed on any floorplan yet.`, 'warning');
+          }
+        }
+
+        if (!deepLinkLoaded) {
+          const initialRoomId = resolveInitialRoomId(
+            currentMapTree,
+            window.location.search,
+            getStoredRoomId()
+          );
+
+          if (initialRoomId) {
             const roomJson = await api(`get_room.php?id=${initialRoomId}`);
             if (roomJson.status === 'success') {
               loadMapData(roomJson.data);
@@ -91,8 +133,9 @@ async function init() {
               persistActiveRoomId(roomData.id || initialRoomId);
               import('./history.js').then(({ initHistory }) => initHistory());
             }
-        } else {
+          } else {
             notify("No maps found. Click 'All Maps' to create one.", "warning");
+          }
         }
       }
     } catch (e) {

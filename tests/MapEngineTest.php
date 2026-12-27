@@ -569,4 +569,58 @@ class MapEngineTest extends TestCase
         $this->assertContains(2, $ids);
         $this->assertContains(3, $ids);
     }
+
+    public function testFindRoomByHardwareIdResolvesMappedAndUnmappedHosts(): void
+    {
+        $roomId = $this->engine->createLocation(null, 'room', 'Deep Link Room');
+        $this->engine->saveRoom($roomId, 1200, 800, [
+            'architecture' => ['walls' => []],
+            'assets' => [
+                ['hardware_id' => 2, 'pos_x' => 120, 'pos_y' => 240, 'rotation' => 0],
+            ],
+        ]);
+
+        $this->assertSame($roomId, $this->engine->findRoomByHardwareId(2));
+        $this->assertNull($this->engine->findRoomByHardwareId(3));
+        $this->assertNull($this->engine->findRoomByHardwareId(0));
+    }
+
+    public function testGetHardwareLocationCardReturnsBreadcrumbThumbnailAndSanitizedMarker(): void
+    {
+        $bId = $this->engine->createLocation(null, 'building', 'HQ Tower');
+        $fId = $this->engine->createLocation($bId, 'floor', 'Floor 1');
+        $rId = $this->engine->createLocation($fId, 'room', 'IT Service Desk');
+
+        $this->engine->saveRoom($rId, 1200, 800, [
+            'thumbnail' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB',
+            'architecture' => [
+                'walls' => [],
+                'thumbnail_markers' => [
+                    '1' => ['left' => 25.5, 'top' => 40.25, 'width' => 14.2, 'height' => 12.8],
+                    '2' => ['left' => -10, 'top' => 50, 'width' => 200, 'height' => 10], // invalid -> ignored
+                ],
+            ],
+            'assets' => [
+                ['hardware_id' => 1, 'pos_x' => 300, 'pos_y' => 400, 'rotation' => 0],
+                ['hardware_id' => 2, 'pos_x' => 500, 'pos_y' => 400, 'rotation' => 0],
+            ],
+        ]);
+
+        $card1 = $this->engine->getHardwareLocationCard(1);
+        $this->assertNotNull($card1);
+        $this->assertSame($rId, $card1['room_id']);
+        $this->assertSame('HQ Tower', $card1['building_name']);
+        $this->assertSame('Floor 1', $card1['floor_name']);
+        $this->assertSame('IT Service Desk', $card1['room_name']);
+        $this->assertStringStartsWith('data:image/png;base64,', $card1['thumbnail']);
+        $this->assertSame(['left' => 25.5, 'top' => 40.25, 'width' => 14.2, 'height' => 12.8], $card1['marker']);
+
+        // Out-of-bounds marker must be rejected safely
+        $card2 = $this->engine->getHardwareLocationCard(2);
+        $this->assertNotNull($card2);
+        $this->assertNull($card2['marker']);
+
+        // Unmapped hardware returns null
+        $this->assertNull($this->engine->getHardwareLocationCard(3));
+    }
 }

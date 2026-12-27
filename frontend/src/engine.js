@@ -3,6 +3,7 @@ import { computeAdaptiveLabelScale } from './utils/positioning.js';
 import { mapStore } from './state/map-store.js';
 import { handleNodeSmartGuideDrag, clearSmartGuides } from './tools/smart-guides.js';
 import { isWallOpeningNode, applyDoorWallSnap, clearArchHud } from './tools/wall-handles.js';
+import { createFloorShadowShape } from './utils/shadow-pass.js';
 
 export let stage;
 export let backgroundLayer;
@@ -45,14 +46,55 @@ export function getLayerFurniture() { return furnitureLayer; }
 export function getOverlayLayer() { return overlayLayer; }
 export function getTransformer() { return globalTransformer; }
 
-export function captureThumbnail() {
-  if (!stage) return null;
+/**
+ * Pure helper computing a percentage bounding box (0..100%) for a hardware node
+ * inside a cropped thumbnail rectangle, padded slightly to match the live
+ * Floorplan selection contour (`view-selection-ring`).
+ *
+ * @param {{x: number, y: number, width: number, height: number}} box
+ * @param {{x: number, y: number, width: number, height: number}} crop
+ * @param {number} [pad=5]
+ * @returns {{left: number, top: number, width: number, height: number}|null}
+ */
+export function computeNormalizedMarker(box, crop, pad = 5) {
+  if (!box || !crop || crop.width <= 0 || crop.height <= 0) return null;
+  if (box.width <= 0 || box.height <= 0) return null;
+
+  const rawLeft = ((box.x - pad - crop.x) / crop.width) * 100;
+  const rawTop = ((box.y - pad - crop.y) / crop.height) * 100;
+  const rawRight = ((box.x + box.width + pad - crop.x) / crop.width) * 100;
+  const rawBottom = ((box.y + box.height + pad - crop.y) / crop.height) * 100;
+
+  const left = Math.max(0, Math.min(100, rawLeft));
+  const top = Math.max(0, Math.min(100, rawTop));
+  const right = Math.max(left, Math.min(100, rawRight));
+  const bottom = Math.max(top, Math.min(100, rawBottom));
+
+  return {
+    left: Number(left.toFixed(2)),
+    top: Number(top.toFixed(2)),
+    width: Number((right - left).toFixed(2)),
+    height: Number((bottom - top).toFixed(2)),
+  };
+}
+
+/**
+ * Captures a crisp 800px label-free room thumbnail PNG along with exact
+ * normalized percentage bounding boxes (`markers`) for every mapped OCS host.
+ *
+ * @returns {{dataUrl: string|null, markers: Record<string, {left: number, top: number, width: number, height: number}>}}
+ */
+export function captureThumbnailWithMarkers() {
+  if (!stage) return { dataUrl: null, markers: {} };
 
   const prevGridOpacity = gridLayer ? gridLayer.opacity() : 0;
   if (gridLayer && prevGridOpacity > 0) gridLayer.opacity(0);
 
   const prevBgVisible = backgroundLayer ? backgroundLayer.visible() : true;
   if (backgroundLayer) backgroundLayer.visible(false);
+
+  const prevOverlayVisible = overlayLayer ? overlayLayer.visible() : true;
+  if (overlayLayer) overlayLayer.visible(false);
 
   const activeNodes = globalTransformer ? globalTransformer.nodes() : [];
   if (globalTransformer) globalTransformer.nodes([]);
@@ -84,6 +126,8 @@ export function captureThumbnail() {
   }
 
   let dataURL;
+  const markers = {};
+
   try {
     // Calculate bounding box of all clean shapes (without labels or shadows skewing the crop)
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -109,26 +153,49 @@ export function captureThumbnail() {
       });
     });
 
+    const targetWidth = 800;
+
     if (minX !== Infinity && maxX > minX) {
       const padding = 40;
-      const cropX = minX - padding;
-      const cropY = minY - padding;
-      const cropWidth = (maxX - minX) + (padding * 2);
-      const cropHeight = (maxY - minY) + (padding * 2);
+      const crop = {
+        x: minX - padding,
+        y: minY - padding,
+        width: (maxX - minX) + (padding * 2),
+        height: (maxY - minY) + (padding * 2),
+      };
 
-      const targetWidth = 400;
-      const ratio = Math.min(targetWidth / cropWidth, targetWidth / cropHeight);
+      const ratio = Math.min(targetWidth / crop.width, targetWidth / crop.height);
+
+      // Record exact workstation contour rects (in %) for every mapped OCS host
+      const markerPad = 5 * (stage.scaleX() || 1);
+      if (furnitureLayer) {
+        furnitureLayer.getChildren().forEach((group) => {
+          if (!group.visible()) return;
+          const entityData = group.getAttr?.('entityData');
+          const assigned = entityData?.assigned_hardware;
+          if (!Array.isArray(assigned) || assigned.length === 0) return;
+
+          const box = group.getClientRect({ skipTransform: false, skipShadow: true });
+          const normalized = computeNormalizedMarker(box, crop, markerPad);
+          if (!normalized) return;
+
+          assigned.forEach((hw) => {
+            if (hw && hw.hardware_id !== undefined && hw.hardware_id !== null) {
+              markers[String(hw.hardware_id)] = normalized;
+            }
+          });
+        });
+      }
 
       dataURL = stage.toDataURL({
         mimeType: 'image/png',
-        x: cropX,
-        y: cropY,
-        width: cropWidth,
-        height: cropHeight,
+        x: crop.x,
+        y: crop.y,
+        width: crop.width,
+        height: crop.height,
         pixelRatio: ratio,
       });
     } else {
-      const targetWidth = 400;
       const ratio = Math.min(targetWidth / stage.width(), 1);
       dataURL = stage.toDataURL({
         mimeType: 'image/png',
@@ -145,11 +212,16 @@ export function captureThumbnail() {
     });
     if (gridLayer) gridLayer.opacity(prevGridOpacity);
     if (backgroundLayer) backgroundLayer.visible(prevBgVisible);
+    if (overlayLayer) overlayLayer.visible(prevOverlayVisible);
     if (globalTransformer) globalTransformer.nodes(activeNodes);
     stage.batchDraw();
   }
 
-  return dataURL;
+  return { dataUrl: dataURL, markers };
+}
+
+export function captureThumbnail() {
+  return captureThumbnailWithMarkers().dataUrl;
 }
 
 export function getRelativePointerPosition() {
@@ -221,24 +293,47 @@ export function initEngine(containerId) {
   zonesLayer = new Konva.Group({ listening: false, name: 'zonesLayer' }); 
   wallsLayer = new Konva.Group({ listening: false, name: 'wallsLayer' });
   furnitureLayer = new Konva.Group({ listening: true, name: 'furnitureLayer' });
-  
+
+  const floorShadowShape = createFloorShadowShape({
+    getStage: () => stage,
+    getZonesLayer: () => zonesLayer,
+    getWallsLayer: () => wallsLayer,
+    getFurnitureLayer: () => furnitureLayer,
+  });
+
   architectureLayer.add(zonesLayer);
+  architectureLayer.add(floorShadowShape);
   architectureLayer.add(wallsLayer);
-  
+
   contentLayer.add(furnitureLayer);
+
+  // Keep floor shadows synchronized in real time when furniture moves/rotates independently
+  let archDrawnThisTick = false;
+  architectureLayer.on('draw', () => {
+    archDrawnThisTick = true;
+    queueMicrotask(() => {
+      archDrawnThisTick = false;
+    });
+  });
+  contentLayer.on('draw', () => {
+    if (!archDrawnThisTick) {
+      architectureLayer.drawScene();
+    }
+  });
   
   overlayLayer = new Konva.Layer();
   
   globalTransformer = new Konva.Transformer({
     nodes: [],
     padding: 0,
-    borderStroke: '#0d99ff',
+    borderStroke: '#961B7E',
     borderStrokeWidth: 1.5,
-    anchorStroke: '#0d99ff',
+    anchorStroke: '#961B7E',
     anchorStrokeWidth: 1.5,
     anchorFill: '#ffffff',
     anchorSize: 8,
-    anchorCornerRadius: 1, // slight rounding like Figma
+    anchorCornerRadius: 2,
+    rotateAnchorOffset: 24,
     rotationSnaps: [0, 45, 90, 135, 180, 225, 270, 315],
   });
   overlayLayer.add(globalTransformer);
@@ -592,7 +687,8 @@ function animateStage(newScale, newX, newY, onFinish) {
   }, 400);
 }
 
-export function animateMapEntrance() {
+export function animateMapEntrance(options = {}) {
+  const { instant = false } = options;
   const container = document.getElementById('floorplan-container');
   if (container && stage) {
     if (container.clientWidth > 0 && container.clientHeight > 0) {
@@ -621,10 +717,16 @@ export function animateMapEntrance() {
 
   const stageContainer = stage.container();
   if (stageContainer) {
-    stageContainer.style.opacity = '0';
-    stageContainer.style.transition = 'opacity 0.4s ease-out';
-    void stageContainer.offsetHeight;
-    stageContainer.style.opacity = '1';
+    if (instant) {
+      stageContainer.style.transition = 'none';
+      stageContainer.style.opacity = '1';
+    } else {
+      stageContainer.style.transition = 'none';
+      stageContainer.style.opacity = '0';
+      void stageContainer.offsetHeight;
+      stageContainer.style.transition = 'opacity 0.16s ease-out';
+      stageContainer.style.opacity = '1';
+    }
   }
 }
 

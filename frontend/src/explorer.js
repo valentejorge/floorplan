@@ -12,7 +12,8 @@ import {
   getOverlayLayer,
   getTransformer,
 } from './engine.js';
-import { mapStore } from './state/map-store.js';
+import { mapStore, EVENTS } from './state/map-store.js';
+import { emit } from './event-bus.js';
 import { renderHostDetails, renderHostsList } from './panels/hosts-panel.js';
 import { renderLayersTree } from './panels/layers-panel.js';
 import { updatePropertiesPanel } from './panels/properties-panel.js';
@@ -99,7 +100,6 @@ function clearViewSelectionRings(animate = false) {
 
 export function selectNodeById(nodeId) {
   selectedNodeId = nodeId;
-  mapStore.setSelectedNodeId(nodeId);
   clearViewSelectionRings();
 
   let node = null;
@@ -145,7 +145,6 @@ export function selectNodeById(nodeId) {
 
       tr.nodes([node]);
       tr.getLayer().batchDraw();
-      import('./panels/selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
       import('./tools/wall-handles.js').then(({ renderWallVertexHandles, clearWallVertexHandles }) => {
         if (isWall && !isLocked) renderWallVertexHandles(node);
         else clearWallVertexHandles();
@@ -183,6 +182,13 @@ export function selectNodeById(nodeId) {
     if (onSelectCallback) onSelectCallback(node);
   }
 
+  // Emit selection state AFTER Transformer nodes are updated so #selection-action-bar reads accurate bounds synchronously
+  const prevSelected = mapStore.getSelectedNodeId();
+  mapStore.setSelectedNodeId(nodeId);
+  if (prevSelected === nodeId) {
+    emit(EVENTS.SELECTION_CHANGED, nodeId);
+  }
+
   const updateListSelection = (container) => {
     if (!container) return;
     container.querySelectorAll('.fp-explorer__item').forEach((el) => {
@@ -205,12 +211,23 @@ export function selectNodeById(nodeId) {
 
 export function clearSelection() {
   selectedNodeId = null;
-  mapStore.setSelectedNodeId(null);
   clearViewSelectionRings(true);
   fadeOutFocusHighlights(getOverlayLayer() || getLayerFurniture());
   import('./tools/wall-handles.js').then(({ clearWallVertexHandles }) => clearWallVertexHandles());
-  getTransformer().nodes([]);
-  getTransformer().getLayer()?.batchDraw();
+
+  // Clear Transformer nodes BEFORE notifying subscribers so #selection-action-bar hides synchronously
+  const tr = getTransformer();
+  if (tr) {
+    tr.nodes([]);
+    tr.getLayer()?.batchDraw();
+  }
+
+  const prevSelected = mapStore.getSelectedNodeId();
+  mapStore.setSelectedNodeId(null);
+  if (prevSelected === null) {
+    emit(EVENTS.SELECTION_CHANGED, null);
+  }
+
   updatePropertiesPanel(null);
 
   ['layers-body', 'explorer-body'].forEach((id) => {

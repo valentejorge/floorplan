@@ -5,6 +5,11 @@ import { highlightFocusNode } from './utils/focus-highlight.js';
 import { checkEditMode } from './edit-mode.js';
 import { updateBreadcrumb } from './map-navigator.js';
 import { persistActiveRoomId } from './utils/room-persistence.js';
+import { getLayerFurniture, getOverlayLayer } from './engine.js';
+import { selectNodeById } from './explorer.js';
+import { loadMapData } from './renderer.js';
+import { mapStore } from './state/map-store.js';
+import { initHistory } from './history.js';
 
 const MAP_ICON_SVG =
   '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="2.5 5 7.5 2.5 12.5 5 17.5 2.5 17.5 15 12.5 17.5 7.5 15 2.5 17.5"/><line x1="7.5" y1="2.5" x2="7.5" y2="15"/><line x1="12.5" y1="5" x2="12.5" y2="17.5"/></svg>';
@@ -211,34 +216,29 @@ export function bindSearch() {
             persistActiveRoomId(roomId);
 
             const focusTargetInRoom = () => {
-              Promise.all([import('./engine.js'), import('./explorer.js')]).then(
-                ([{ getLayerFurniture, getOverlayLayer }, { selectNodeById }]) => {
-                  const furnitureLayer = getLayerFurniture();
-                  const overlayLayer = getOverlayLayer() || furnitureLayer;
-                  const group = furnitureLayer?.getChildren().find((node) => {
-                    const data = node.getAttr('entityData');
-                    if (data && data.assigned_hardware) {
-                      return data.assigned_hardware.some(
-                        (hw) =>
-                          String(hw.hardware_id) === String(hwId) ||
-                          String(hw.hardware_id) === String(assetId)
-                      );
-                    }
-                    return false;
-                  });
-
-                  if (group) {
-                    selectNodeById(group.id());
-                    highlightFocusNode(group, overlayLayer);
-                  }
+              const furnitureLayer = getLayerFurniture();
+              const overlayLayer = getOverlayLayer() || furnitureLayer;
+              const group = furnitureLayer?.getChildren().find((node) => {
+                const data = node.getAttr('entityData');
+                if (data && data.assigned_hardware) {
+                  return data.assigned_hardware.some(
+                    (hw) =>
+                      String(hw.hardware_id) === String(hwId) ||
+                      String(hw.hardware_id) === String(assetId)
+                  );
                 }
-              );
+                return false;
+              });
+
+              if (group) {
+                selectNodeById(group.id());
+                highlightFocusNode(group, overlayLayer);
+              }
             };
 
-            const { mapStore } = await import('./state/map-store.js');
             const activeRoomId = mapStore.getRoomData()?.id;
 
-            // Already in this room: skip full room reload & flash — ping immediately!
+            // Already in this room: skip full room reload & flash — mark synchronously!
             if (activeRoomId && String(activeRoomId) === String(roomId)) {
               focusTargetInRoom();
             } else {
@@ -246,20 +246,15 @@ export function bindSearch() {
               api(`get_room.php?id=${roomId}`)
                 .then((json) => {
                   if (json.status === 'success') {
-                    import('./renderer.js').then(({ loadMapData }) => {
-                      loadMapData(json.data);
-                      persistActiveRoomId(json.data?.room_data?.id || roomId);
-                      import('./history.js').then(({ initHistory }) => initHistory());
-                      // Fire ping right as room entrance fade becomes clearly visible
-                      setTimeout(focusTargetInRoom, 240);
-                    });
+                    loadMapData(json.data, true, { instant: true });
+                    persistActiveRoomId(json.data?.room_data?.id || roomId);
+                    initHistory();
+                    focusTargetInRoom();
                   }
                 })
                 .catch(() => {
                   notify(`No map found for asset "${el.dataset.hwId}".`, 'warning');
-                  import('./renderer.js').then(({ loadMapData }) => {
-                    loadMapData({ floor_zones: [], walls: [], doors: [], furniture: [], assets: [] });
-                  });
+                  loadMapData({ floor_zones: [], walls: [], doors: [], furniture: [], assets: [] }, true, { instant: true });
                 });
             }
           }

@@ -6,6 +6,7 @@ import {
   getLayerFloor,
   getLayerArchitecture,
   getLayerFurniture,
+  getOverlayLayer,
   getTransformer,
   backgroundLayer,
   gridLayer,
@@ -246,11 +247,14 @@ export function exportStageToPng(rawOptions = {}) {
 
   const prevGridOpacity = gridLayer ? gridLayer.opacity() : 0;
   const prevBgVisible = backgroundLayer ? backgroundLayer.visible() : true;
+  const overlay = getOverlayLayer();
+  const prevOverlayVisible = overlay ? overlay.visible() : true;
   const tr = getTransformer();
   const prevSelected = tr ? tr.nodes() : [];
 
   if (gridLayer) gridLayer.opacity(0);
   if (backgroundLayer && !opts.includeUnderlay) backgroundLayer.visible(false);
+  if (overlay) overlay.visible(false);
   if (tr) tr.nodes([]);
 
   const padding = 32;
@@ -278,6 +282,7 @@ export function exportStageToPng(rawOptions = {}) {
 
   if (gridLayer) gridLayer.opacity(prevGridOpacity);
   if (backgroundLayer) backgroundLayer.visible(prevBgVisible);
+  if (overlay) overlay.visible(prevOverlayVisible);
   if (tr && prevSelected.length > 0) tr.nodes(prevSelected);
 
   const link = document.createElement('a');

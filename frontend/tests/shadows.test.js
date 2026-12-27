@@ -1,48 +1,149 @@
 import { describe, it, expect } from 'vitest';
 import {
-  computeLocalShadowOffset,
   getShadowProps,
   getSurfaceShadowProps,
+  WALL_SHADOW_PRESETS,
+  SURFACE_DEVICE_TYPES,
 } from '../src/furniture.js';
+import {
+  extractOpaqueWallSegments,
+  computeWallBlockerQuads,
+  collectFloorShadowCasters,
+} from '../src/utils/shadow-pass.js';
 
-describe('furniture architectural shadows', () => {
-  it('counter-rotates world shadow vectors so rotated items share one global light direction', () => {
-    const zero = computeLocalShadowOffset(4, 6, 0);
-    expect(zero).toEqual({ x: 4, y: 6 });
+describe('architectural directional shadows', () => {
+  it('uses positive screen-space offsets aligned to one unified top-left studio light direction (~54°)', () => {
+    const desk = getShadowProps(75);
+    const plant = getShadowProps(120);
+    const rack = getShadowProps(180);
+    const surface = getSurfaceShadowProps();
+    const extWall = WALL_SHADOW_PRESETS.exterior;
 
-    // 180° rotated chair/desk must invert local shadow offset to stay down-right in world space
-    const flipped = computeLocalShadowOffset(4, 6, 180);
-    expect(flipped.x).toBeCloseTo(-4, 1);
-    expect(flipped.y).toBeCloseTo(-6, 1);
+    // All offsets must be strictly positive (down-right) in screen space — never counter-rotated
+    for (const s of [desk, plant, rack, surface, extWall]) {
+      expect(s.shadowOffsetX).toBeGreaterThan(0);
+      expect(s.shadowOffsetY).toBeGreaterThan(0);
+      const angleDeg = (Math.atan2(s.shadowOffsetY, s.shadowOffsetX) * 180) / Math.PI;
+      expect(angleDeg).toBeGreaterThanOrEqual(50);
+      expect(angleDeg).toBeLessThanOrEqual(58);
+    }
 
-    // 90° clockwise rotated item shifts world (+4, +6) to local (+6, -4)
-    const quarter = computeLocalShadowOffset(4, 6, 90);
-    expect(quarter.x).toBeCloseTo(6, 1);
-    expect(quarter.y).toBeCloseTo(-4, 1);
+    // Lush height progression: tall racks project further and deeper than desks
+    expect(rack.shadowOffsetX).toBeGreaterThan(plant.shadowOffsetX);
+    expect(plant.shadowOffsetX).toBeGreaterThan(desk.shadowOffsetX);
+    expect(rack.shadowOffsetY).toBeGreaterThan(desk.shadowOffsetY);
+    expect(rack.shadowBlur).toBeGreaterThan(desk.shadowBlur);
+    expect(rack.shadowOpacity).toBeGreaterThan(desk.shadowOpacity);
   });
 
-  it('delivers rich visual elevation proportional to height without runaway 30px bleed', () => {
-    const deskShadow = getShadowProps(75, 0);
-    const rackShadow = getShadowProps(180, 0);
-
-    expect(deskShadow.shadowBlur).toBeGreaterThanOrEqual(14);
-    expect(deskShadow.shadowOpacity).toBeGreaterThanOrEqual(0.2);
-
-    expect(rackShadow.shadowOffsetX).toBeLessThanOrEqual(10);
-    expect(rackShadow.shadowOffsetY).toBeLessThanOrEqual(14);
-    expect(rackShadow.shadowBlur).toBeLessThanOrEqual(24);
-    expect(rackShadow.shadowOpacity).toBeLessThanOrEqual(0.35);
-
-    expect(rackShadow.shadowBlur).toBeGreaterThan(deskShadow.shadowBlur);
-    expect(rackShadow.shadowOpacity).toBeGreaterThan(deskShadow.shadowOpacity);
+  it('keeps tabletop IT devices classified as surface shadow casters', () => {
+    expect(SURFACE_DEVICE_TYPES.has('laptop')).toBe(true);
+    expect(SURFACE_DEVICE_TYPES.has('desktop_dual')).toBe(true);
+    expect(SURFACE_DEVICE_TYPES.has('conference_phone')).toBe(true);
+    expect(SURFACE_DEVICE_TYPES.has('desk_straight')).toBe(false);
+    expect(SURFACE_DEVICE_TYPES.has('office_chair')).toBe(false);
+    expect(SURFACE_DEVICE_TYPES.has('rack_cabinet')).toBe(false);
   });
 
-  it('uses crisp tabletop shadows for desktop devices', () => {
-    const laptop = getSurfaceShadowProps(0);
-    expect(laptop.shadowBlur).toBeGreaterThanOrEqual(6);
-    expect(laptop.shadowBlur).toBeLessThanOrEqual(8);
-    expect(laptop.shadowOffsetX).toBeCloseTo(2.5, 1);
-    expect(laptop.shadowOffsetY).toBeCloseTo(4, 1);
-    expect(laptop.shadowOpacity).toBeCloseTo(0.22, 2);
+  it('extracts only visible opaque (exterior & interior) wall segments, ignoring glass walls', () => {
+    const mockWallsLayer = {
+      getChildren: () => [
+        {
+          visible: () => true,
+          points: () => [100, 100, 1100, 100, 1100, 740],
+          getAttr: () => ({ wallType: 'exterior' }),
+        },
+        {
+          visible: () => true,
+          points: () => [580, 100, 580, 620],
+          getAttr: () => ({ wallType: 'interior' }),
+        },
+        {
+          visible: () => true,
+          points: () => [700, 100, 700, 740],
+          getAttr: () => ({ wallType: 'glass' }),
+        },
+        {
+          visible: () => false,
+          points: () => [200, 200, 400, 200],
+          getAttr: () => ({ wallType: 'interior' }),
+        },
+      ],
+    };
+
+    const segments = extractOpaqueWallSegments(mockWallsLayer, null);
+    expect(segments).toHaveLength(3);
+    expect(segments.every((s) => s.wallType !== 'glass')).toBe(true);
+  });
+
+  it('blocks shadows crossing bottom exterior or right interior walls, while leaving lit-side walls unblocked', () => {
+    const rackShadow = getShadowProps(180);
+    const walls = [
+      // Bottom exterior wall at y = 740
+      { x1: 100, y1: 740, x2: 1100, y2: 740, wallType: 'exterior' },
+      // Left exterior wall at x = 100
+      { x1: 100, y1: 100, x2: 100, y2: 740, wallType: 'exterior' },
+      // Interior partition wall at x = 580
+      { x1: 580, y1: 100, x2: 580, y2: 620, wallType: 'interior' },
+    ];
+
+    // Rack tucked into bottom-left corner (150, 690):
+    // - Shadow casts down-right (+20, +28) so bottom wall (y=740) MUST block below y=740
+    // - Left wall (x=100) is on the lit side so it MUST NOT block
+    const rackBlockers = computeWallBlockerQuads({ x: 150, y: 690 }, 45, rackShadow, walls);
+    expect(rackBlockers).toHaveLength(1);
+    expect(rackBlockers[0].y1).toBe(740);
+    expect(rackBlockers[0].y3).toBeGreaterThan(740); // extruded downward behind the wall
+
+    // Desk immediately left of the interior wall at x = 540, y = 300:
+    // - Shadow casts right across x = 580 -> interior wall MUST block to the right (x > 580)
+    const deskShadow = getShadowProps(75);
+    const leftOfWallBlockers = computeWallBlockerQuads({ x: 540, y: 300 }, 50, deskShadow, walls);
+    expect(leftOfWallBlockers).toHaveLength(1);
+    expect(leftOfWallBlockers[0].x1).toBe(580);
+    expect(leftOfWallBlockers[0].x3).toBeGreaterThan(580);
+
+    // Desk immediately right of the interior wall at x = 630, y = 300:
+    // - Shadow casts away from x = 580 -> MUST NOT be blocked
+    const rightOfWallBlockers = computeWallBlockerQuads({ x: 630, y: 300 }, 50, deskShadow, walls);
+    expect(rightOfWallBlockers).toHaveLength(0);
+  });
+
+  it('collects only floor-standing casters and excludes surface devices and labels', () => {
+    const fakeImage = { width: 100, height: 60 };
+    const mockNode = (attrs, className = 'Image') => ({
+      visible: () => true,
+      width: () => 100,
+      height: () => 60,
+      getClassName: () => className,
+      image: () => fakeImage,
+      fill: () => '#fff',
+      getAttr: (k) => attrs[k],
+    });
+
+    const mockFurnitureLayer = {
+      visible: () => true,
+      getChildren: () => [
+        {
+          visible: () => true,
+          name: () => 'furniture',
+          getChildren: () => [
+            mockNode({ shadowMode: 'floor', shadowHeightCm: 85 }), // chair
+            mockNode({ shadowMode: 'floor', shadowHeightCm: 75 }), // desk
+            mockNode({ shadowMode: 'surface' }), // laptop
+            { visible: () => true, name: () => 'asset-label-group', getChildren: () => [] },
+          ],
+        },
+        {
+          visible: () => true,
+          name: () => 'furniture',
+          getChildren: () => [mockNode({})], // door (no shadowMode)
+        },
+      ],
+    };
+
+    const casters = collectFloorShadowCasters(mockFurnitureLayer, null);
+    expect(casters).toHaveLength(2);
+    expect(casters[0].shadow.shadowOffsetY).toBeGreaterThan(casters[1].shadow.shadowOffsetY);
   });
 });

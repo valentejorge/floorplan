@@ -601,6 +601,101 @@ class MapEngine
     }
 
     /**
+     * Find the room ID where a given OCS hardware ID is currently placed, or null if unmapped.
+     */
+    public function findRoomByHardwareId(int $hardwareId): ?int
+    {
+        if ($hardwareId <= 0) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT room_id FROM plugin_floorplan_assets WHERE hardware_id = ? LIMIT 1'
+        );
+        $stmt->execute([$hardwareId]);
+        $row = $stmt->fetch();
+        return $row ? (int) $row['room_id'] : null;
+    }
+
+    /**
+     * Returns spatial location metadata, thumbnail, and normalized marker rect
+     * for the OCS Computer Details Floorplan card, or null if the host is unmapped.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function getHardwareLocationCard(int $hardwareId): ?array
+    {
+        if ($hardwareId <= 0) {
+            return null;
+        }
+
+        $stmt = $this->pdo->prepare('
+            SELECT
+                a.room_id,
+                a.pos_x,
+                a.pos_y,
+                r.name AS room_name,
+                f.name AS floor_name,
+                b.name AS building_name,
+                rd.thumbnail,
+                rd.architecture_payload
+            FROM plugin_floorplan_assets a
+            INNER JOIN plugin_floorplan_locations r ON a.room_id = r.id
+            LEFT JOIN plugin_floorplan_locations f ON r.parent_id = f.id
+            LEFT JOIN plugin_floorplan_locations b ON f.parent_id = b.id
+            LEFT JOIN plugin_floorplan_rooms_data rd ON rd.room_id = a.room_id
+            WHERE a.hardware_id = ?
+            LIMIT 1
+        ');
+        $stmt->execute([$hardwareId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return null;
+        }
+
+        $marker = null;
+        if (!empty($row['architecture_payload'])) {
+            $payload = json_decode((string) $row['architecture_payload'], true);
+            $rawMarker = $payload['thumbnail_markers'][(string) $hardwareId] ?? null;
+            if (is_array($rawMarker)) {
+                $left = isset($rawMarker['left']) && is_numeric($rawMarker['left']) ? (float) $rawMarker['left'] : null;
+                $top = isset($rawMarker['top']) && is_numeric($rawMarker['top']) ? (float) $rawMarker['top'] : null;
+                $width = isset($rawMarker['width']) && is_numeric($rawMarker['width']) ? (float) $rawMarker['width'] : null;
+                $height = isset($rawMarker['height']) && is_numeric($rawMarker['height']) ? (float) $rawMarker['height'] : null;
+                if (
+                    $left !== null && $top !== null && $width !== null && $height !== null
+                    && $left >= 0 && $left <= 100
+                    && $top >= 0 && $top <= 100
+                    && $width > 0 && $width <= 100
+                    && $height > 0 && $height <= 100
+                ) {
+                    $marker = [
+                        'left' => round($left, 2),
+                        'top' => round($top, 2),
+                        'width' => round($width, 2),
+                        'height' => round($height, 2),
+                    ];
+                }
+            }
+        }
+
+        $thumbnail = is_string($row['thumbnail']) && str_starts_with($row['thumbnail'], 'data:image/')
+            ? $row['thumbnail']
+            : null;
+
+        return [
+            'hardware_id' => $hardwareId,
+            'room_id' => (int) $row['room_id'],
+            'room_name' => (string) $row['room_name'],
+            'floor_name' => $row['floor_name'] !== null ? (string) $row['floor_name'] : null,
+            'building_name' => $row['building_name'] !== null ? (string) $row['building_name'] : null,
+            'pos_x' => (float) $row['pos_x'],
+            'pos_y' => (float) $row['pos_y'],
+            'thumbnail' => $thumbnail,
+            'marker' => $marker,
+        ];
+    }
+
+    /**
      * Rename a location
      */
     public function renameLocation(int $id, string $newName): void

@@ -3,7 +3,7 @@ import { skinManager } from './skins.js';
 
 // ── Height Map ────────────────────────────────────────────────────────────────
 // Real-world approximate heights in cm for each asset type.
-// Used by getShadowProps() to compute grounded architectural contact shadows.
+// Used by getShadowProps() and the architectural ground-shadow pass.
 export const ASSET_HEIGHT_CM = {
   // Furniture & Tables
   desk_small:             75,
@@ -35,7 +35,7 @@ export const ASSET_HEIGHT_CM = {
   executive_chair:        95,
   meeting_chairs_4:       85,
   meeting_chairs_6:       85,
-  // IT Devices
+  // IT Devices (tabletop / surface elevation)
   desktop_single:         45,
   desktop_dual:           45,
   laptop:                 5,
@@ -52,97 +52,103 @@ export const ASSET_HEIGHT_CM = {
 
 export const DEFAULT_HEIGHT_CM = 75; // fallback for unknown types
 
-// ── Shadow Utilities ──────────────────────────────────────────────────────────
 /**
- * Counter-rotates a world-space shadow vector `(wx, wy)` into a shape's local
- * coordinate space so every asset across the floorplan shares one consistent
- * overhead architectural light direction regardless of rotation.
- *
- * @param {number} wx - World shadow X offset (px)
- * @param {number} wy - World shadow Y offset (px)
- * @param {number} [worldRotationDeg=0] - Cumulative world rotation in degrees
- * @returns {{x: number, y: number}}
+ * Asset types that rest on top of desks, tables, or walls rather than directly
+ * on the floor. They render crisp tabletop contact shadows directly on
+ * `furnitureLayer` instead of casting into the floor-level ground-shadow pass.
  */
-export function computeLocalShadowOffset(wx, wy, worldRotationDeg = 0) {
-  const rad = (-worldRotationDeg * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  return {
-    x: Number((wx * cos - wy * sin).toFixed(2)),
-    y: Number((wx * sin + wy * cos).toFixed(2)),
-  };
-}
+export const SURFACE_DEVICE_TYPES = new Set([
+  'desktop_single',
+  'desktop_dual',
+  'laptop',
+  'macbook',
+  'server_unit',
+  'switch_unit',
+  'printer_unit',
+  'monitor_wall',
+  'conference_phone',
+]);
 
 /**
- * Returns lush, sculptural overhead architectural drop shadows proportional to
- * the asset's real height, counter-rotated so every object shares one global
- * light direction while keeping tall items (racks, plants) bounded within walls.
+ * Shared architectural wall shadow styles aligned with the global top-left
+ * studio light vector (~54° casting down-right).
+ */
+export const WALL_SHADOW_PRESETS = {
+  exterior: {
+    stroke: '#1e293b',
+    strokeWidth: 10,
+    dash: [],
+    opacity: 1,
+    shadowColor: 'rgba(15, 23, 42, 0.34)',
+    shadowBlur: 16,
+    shadowOffsetX: 7,
+    shadowOffsetY: 10,
+  },
+  interior: {
+    stroke: '#64748b',
+    strokeWidth: 5,
+    dash: [],
+    opacity: 1,
+    shadowColor: 'rgba(15, 23, 42, 0.22)',
+    shadowBlur: 10,
+    shadowOffsetX: 4,
+    shadowOffsetY: 6,
+  },
+  glass: {
+    stroke: 'rgba(56, 189, 248, 0.95)',
+    strokeWidth: 4,
+    dash: [10, 6],
+    opacity: 0.85,
+    shadowColor: 'rgba(56, 189, 248, 0.36)',
+    shadowBlur: 8,
+    shadowOffsetX: 3,
+    shadowOffsetY: 4,
+  },
+};
+
+// ── Shadow Utilities ──────────────────────────────────────────────────────────
+/**
+ * Returns lush, sculptural directional architectural drop shadow properties
+ * proportional to the asset's real height, lit from a single top-left studio
+ * light source (~54° projecting down-right).
+ *
+ * IMPORTANT: HTML5 Canvas 2D `shadowOffsetX` / `shadowOffsetY` are always
+ * applied in untransformed screen space (Konva multiplies them only by scale,
+ * NEVER by node rotation). Offsets must remain positive world-space vectors so
+ * every rotated piece of furniture shares one consistent light direction.
  *
  * @param {number} heightCm - Real-world height in centimetres
- * @param {number} [worldRotationDeg=0] - Cumulative world rotation in degrees
- * @returns {Object} Konva shadow props
+ * @returns {Object} Konva / Canvas2D shadow props
  */
-export function getShadowProps(heightCm, worldRotationDeg = 0) {
+export function getShadowProps(heightCm) {
   const t = Math.min(Math.max(heightCm, 0), 200) / 200;
-  const wx = 4.0 + t * 6.0;  // 4px (flat) → 10px (tall rack, stays within 10px wall)
-  const wy = 5.5 + t * 8.5;  // 5.5px (flat) → 14px (tall rack)
-  const offset = computeLocalShadowOffset(wx, wy, worldRotationDeg);
 
   return {
     shadowColor:   'rgba(15, 23, 42, 1)',
-    shadowBlur:    Number((10 + t * 14).toFixed(2)),      // 10px → 24px velvety depth
-    shadowOffsetX: offset.x,
-    shadowOffsetY: offset.y,
-    shadowOpacity: Number((0.18 + t * 0.16).toFixed(3)),  // 18% → 34% visual punch
+    shadowBlur:    Number((8 + t * 20).toFixed(2)),       // 8px (flat) → 28px (tall rack)
+    shadowOffsetX: Number((4 + t * 18).toFixed(2)),       // 4px (flat) → 22px (tall rack)
+    shadowOffsetY: Number((6 + t * 24).toFixed(2)),       // 6px (flat) → 30px (tall rack)
+    shadowOpacity: Number((0.18 + t * 0.22).toFixed(3)),  // 18% → 40% sculptural depth
     shadowEnabled: true,
   };
 }
 
 /**
- * Crisp elevated contact shadow for IT devices resting on a desk surface
- * (monitors, laptops, keyboards, conference phones).
+ * Crisp directional contact shadow for IT devices resting on a desk or table
+ * surface (monitors, laptops, keyboards, conference phones), matching the
+ * global ~54° top-left studio light direction.
  *
- * @param {number} [worldRotationDeg=0] - Cumulative world rotation in degrees
  * @returns {Object} Konva shadow props
  */
-export function getSurfaceShadowProps(worldRotationDeg = 0) {
-  const offset = computeLocalShadowOffset(2.5, 4.0, worldRotationDeg);
-
+export function getSurfaceShadowProps() {
   return {
     shadowColor:   'rgba(15, 23, 42, 1)',
     shadowBlur:    7,
-    shadowOffsetX: offset.x,
-    shadowOffsetY: offset.y,
-    shadowOpacity: 0.22,
+    shadowOffsetX: 3.5,
+    shadowOffsetY: 5.0,
+    shadowOpacity: 0.24,
     shadowEnabled: true,
   };
-}
-
-/**
- * Re-computes local shadow offsets for all shadow-bearing shapes inside a
- * furniture Group after rotation changes, keeping overhead light consistent.
- *
- * @param {any} group - Konva.Group representing a furniture item
- */
-export function syncNodeShadowDirection(group) {
-  if (!group || typeof group.find !== 'function') return;
-  const groupRot = group.rotation?.() || 0;
-
-  group.find('Image, Rect').forEach((shape) => {
-    if (!shape.shadowEnabled?.()) return;
-    const mode = shape.getAttr?.('shadowMode');
-    const parent = shape.getParent?.();
-    const localParentRot = parent && parent !== group ? parent.rotation?.() || 0 : 0;
-    const totalRot = groupRot + localParentRot;
-
-    const next =
-      mode === 'surface'
-        ? getSurfaceShadowProps(totalRot)
-        : getShadowProps(shape.getAttr?.('shadowHeightCm') ?? DEFAULT_HEIGHT_CM, totalRot);
-
-    shape.shadowOffsetX(next.shadowOffsetX);
-    shape.shadowOffsetY(next.shadowOffsetY);
-  });
 }
 
 // ── Node Builder ──────────────────────────────────────────────────────────────
@@ -160,8 +166,9 @@ export function buildFurnitureNode(data) {
     });
     const fallbackRect = new Konva.Rect({
       width: 40, height: 40, x: -20, y: -20, fill: '#ccc',
-      ...getShadowProps(DEFAULT_HEIGHT_CM, rot)
+      shadowEnabled: false,
     });
+    fallbackRect.setAttr('shadowMode', 'floor');
     fallbackRect.setAttr('shadowHeightCm', DEFAULT_HEIGHT_CM);
     group.add(fallbackRect);
     return group;
@@ -169,6 +176,7 @@ export function buildFurnitureNode(data) {
 
   const heightCm = ASSET_HEIGHT_CM[type] ?? DEFAULT_HEIGHT_CM;
   const isOpening = type === 'door' || type === 'window';
+  const isSurface = SURFACE_DEVICE_TYPES.has(type);
 
   const group = new Konva.Group({
     x: data.x, y: data.y, rotation: rot,
@@ -187,10 +195,13 @@ export function buildFurnitureNode(data) {
     x: imgX,
     y: imgY,
     perfectDrawEnabled: false,
-    ...(isOpening ? {} : getShadowProps(heightCm, rot))
+    ...(isSurface ? getSurfaceShadowProps() : { shadowEnabled: false }),
   });
   if (!isOpening) {
-    node.setAttr('shadowHeightCm', heightCm);
+    node.setAttr('shadowMode', isSurface ? 'surface' : 'floor');
+    if (!isSurface) {
+      node.setAttr('shadowHeightCm', heightCm);
+    }
   }
 
   group.add(node);

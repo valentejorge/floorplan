@@ -14,6 +14,7 @@
 import { escapeHtml } from '../utils/dom.js';
 import { renderHostDetails } from './hosts-panel.js';
 import { unassignHardwareFromNode, updateWorkstationLayout } from './layout-config-panel.js';
+import { WALL_SHADOW_PRESETS } from '../furniture.js';
 
 const FLOOR_SWATCHES = [
   '#9ab8a0',
@@ -26,38 +27,7 @@ const FLOOR_SWATCHES = [
   '#dbb8a0',
 ];
 
-const WALL_PRESETS = {
-  exterior: {
-    stroke: '#1e293b',
-    strokeWidth: 10,
-    dash: [],
-    opacity: 1,
-    shadowColor: 'rgba(15, 23, 42, 0.30)',
-    shadowBlur: 16,
-    shadowOffsetX: 5,
-    shadowOffsetY: 7,
-  },
-  interior: {
-    stroke: '#64748b',
-    strokeWidth: 5,
-    dash: [],
-    opacity: 1,
-    shadowColor: 'rgba(15, 23, 42, 0.20)',
-    shadowBlur: 10,
-    shadowOffsetX: 3,
-    shadowOffsetY: 4,
-  },
-  glass: {
-    stroke: 'rgba(56, 189, 248, 0.95)',
-    strokeWidth: 4,
-    dash: [10, 6],
-    opacity: 0.85,
-    shadowColor: 'rgba(56, 189, 248, 0.35)',
-    shadowBlur: 8,
-    shadowOffsetX: 2,
-    shadowOffsetY: 3,
-  },
-};
+const WALL_PRESETS = WALL_SHADOW_PRESETS;
 
 export const WORKSTATION_TYPES = new Set([
   'desk_straight',
@@ -447,8 +417,6 @@ export function updatePropertiesPanel(node) {
       node.rotation(deg);
       const labelGroup = node.findOne?.('.asset-label-group');
       if (labelGroup) labelGroup.rotation(-deg);
-      const { syncNodeShadowDirection } = await import('../furniture.js');
-      syncNodeShadowDirection(node);
       panel.querySelectorAll('#prop-rot-presets .fp-seg-btn').forEach((b) => b.classList.remove('is-active'));
       btn.classList.add('is-active');
       await commitChange();

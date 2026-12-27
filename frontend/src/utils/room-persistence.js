@@ -73,6 +73,46 @@ export function getStoredRoomId() {
 }
 
 /**
+ * Reads an optional deep-link hardware ID from `?hardware_id=<id>` or `?systemid=<id>`.
+ *
+ * @param {string} [searchString]
+ * @returns {number|null}
+ */
+export function resolveTargetHardwareId(searchString = '') {
+  if (typeof searchString !== 'string' || searchString.length === 0) return null;
+  const params = new URLSearchParams(searchString);
+  const raw = params.get('hardware_id') ?? params.get('systemid');
+  const num = Number(raw);
+  return Number.isInteger(num) && num > 0 ? num : null;
+}
+
+/**
+ * Removes one-shot `?hardware_id=` / `?systemid=` deep-link params from the URL
+ * after the asset has been focused so subsequent reloads stay on the room cleanly.
+ */
+export function clearTargetHardwareIdFromUrl() {
+  try {
+    if (typeof window !== 'undefined' && window.location && window.history?.replaceState) {
+      const url = new URL(window.location.href);
+      let changed = false;
+      if (url.searchParams.has('hardware_id')) {
+        url.searchParams.delete('hardware_id');
+        changed = true;
+      }
+      if (url.searchParams.has('systemid')) {
+        url.searchParams.delete('systemid');
+        changed = true;
+      }
+      if (changed) {
+        window.history.replaceState(null, '', url.toString());
+      }
+    }
+  } catch {
+    // Ignore non-standard location environments
+  }
+}
+
+/**
  * Persists the currently open room ID to localStorage and syncs `?room=<id>` in the URL
  * without disturbing OCS Inventory query parameters (like `?function=ms_floorplan`).
  */

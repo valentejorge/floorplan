@@ -116,17 +116,19 @@ export function bindModeToggle() {
           }
 
           const state = serializeMapState();
-          const { captureThumbnail } = await import('./engine.js');
+          const { captureThumbnailWithMarkers } = await import('./engine.js');
+          const { dataUrl: thumbnail, markers: thumbnailMarkers } = captureThumbnailWithMarkers();
           const payload = {
             id: roomData.id,
             width: roomData.canvas_width || roomData.width || 1200,
             height: roomData.canvas_height || roomData.height || 800,
-            thumbnail: captureThumbnail(),
+            thumbnail,
             architecture: {
               walls: state.walls || [],
               floor_zones: state.floor_zones || [],
               furniture: state.furniture || [],
               doors: state.doors || [],
+              ...(Object.keys(thumbnailMarkers).length > 0 ? { thumbnail_markers: thumbnailMarkers } : {}),
               ...(state.underlay ? { underlay: state.underlay } : {}),
             },
             assets: (state.furniture || []).reduce((acc, f) => {

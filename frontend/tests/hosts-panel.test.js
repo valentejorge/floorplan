@@ -43,6 +43,6 @@ describe('panels/hosts-panel renderHostDetails', () => {
     const link = panel.querySelector('a');
     expect(link).not.toBeNull();
     expect(link.getAttribute('href')).toContain('systemid=42');
-    expect(link.getAttribute('rel')).toContain('noopener');
+    expect(link.getAttribute('target')).toBeNull();
   });
 });

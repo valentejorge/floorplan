@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   collectAllRoomIds,
   resolveInitialRoomId,
+  resolveTargetHardwareId,
   persistActiveRoomId,
   getStoredRoomId,
 } from '../src/utils/room-persistence.js';
@@ -57,5 +58,13 @@ describe('utils/room-persistence', () => {
   it('persists active room ID into localStorage', () => {
     persistActiveRoomId(11);
     expect(getStoredRoomId()).toBe('11');
+  });
+
+  it('resolves deep-link hardware IDs from ?hardware_id= or ?systemid= safely', () => {
+    expect(resolveTargetHardwareId('?function=ms_floorplan&hardware_id=25')).toBe(25);
+    expect(resolveTargetHardwareId('?function=ms_floorplan&systemid=42')).toBe(42);
+    expect(resolveTargetHardwareId('?function=ms_floorplan&hardware_id=0')).toBeNull();
+    expect(resolveTargetHardwareId('?function=ms_floorplan&hardware_id=abc')).toBeNull();
+    expect(resolveTargetHardwareId('')).toBeNull();
   });
 });

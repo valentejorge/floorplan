@@ -5,4 +5,10 @@
         <identifier>ms_floorplan</identifier>
         <translation>77700</translation>
     </hook>
+    <hook type="cdentry">
+        <identifier>cd_floorplan</identifier>
+        <translation>77700</translation>
+        <category>admin</category>
+        <available>plugin_floorplan_assets</available>
+    </hook>
 </hookstore>

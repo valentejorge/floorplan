@@ -21,14 +21,14 @@ Native OCS Inventory 2.12+ extension providing an interactive 2D spatial visuali
    - The canonical PHP backend lives in `dist/floorplan/`.
 3. **Konva Layer Hierarchy (`frontend/src/engine.js`):**
    - `backgroundLayer` (`Konva.Layer`): optional Blueprint Tracing Underlay (`tools/underlay.js`).
-   - `architectureLayer` (`Konva.Layer`): contains `zonesLayer` (`Konva.Group`) and `wallsLayer` (`Konva.Group`).
+   - `architectureLayer` (`Konva.Layer`): contains `zonesLayer` (`Konva.Group`), `floorShadowShape` (`utils/shadow-pass.js`, two-pass clipped ground-shadow canvas), and `wallsLayer` (`Konva.Group`).
    - `contentLayer` (`Konva.Layer`): contains `furnitureLayer` (`Konva.Group`).
    - `overlayLayer` (`Konva.Layer`): `globalTransformer`, smart alignment guides, live catalog drag preview, `view-selection-ring`, and 120fps shadow-free `fp-focus-reticle`.
    - **Rule:** Never call `.batchDraw()` on `Konva.Group` layers (`zonesLayer`, `wallsLayer`, `furnitureLayer`); always use `.getLayer()?.batchDraw()`. Measure world rects with `node.getClientRect({ skipShadow: true, relativeTo: stage })`.
 4. **Scale & Rendering (`1 px = 1 cm`):**
    - All SVG assets live in `frontend/src/skins.js` (ultra-minimalist ice-white & soft-slate CAD palette, shared `MINIMAL_CHAIR_UNIT`, unique `sk-*` gradient IDs).
    - Inside composite workstations (`renderer.js`), Z-order is strictly `chairGroup` → `tableNode` → `deviceGroup` so chairs tuck cleanly under desks without casting shadows onto desktops.
-   - `furniture.js` counter-rotates overhead drop-shadow vectors (`computeLocalShadowOffset`) so all rotated furniture shares one consistent top-left studio light direction.
+   - Architectural shadows (`furniture.js`, `utils/shadow-pass.js`): Canvas 2D `shadowOffsetX/Y` are always in screen space (never counter-rotated), so all furniture, devices, and walls share one consistent ~54° top-left studio light casting down-right. Floor-standing furniture casts into a dedicated two-pass `destination-out` ground-shadow pass between `zonesLayer` and `wallsLayer`, clipped to floor zones and blocked by opaque walls so shadows never cross walls or bleed onto desks.
 
 ## 4. UX Architecture
 
