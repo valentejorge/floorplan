@@ -14,6 +14,8 @@ const FLOOR_ICON =
   '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;color:#94a3b8;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>';
 const CHEVRON_ICON =
   '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:2px;color:#cbd5e1;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>';
+const ASSET_MONITOR_ICON =
+  '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>';
 
 function animateFlip(container, selector, keyFn) {
   const firstRects = new Map();
@@ -254,8 +256,8 @@ export function renderGridView(grid, building, floor, {
         <div class="fp-room-info" style="flex:1;">
           <div class="fp-room-name fp-item-title" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</div>
           <div class="fp-room-meta">
-            <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor"><rect x="3" y="2" width="14" height="16" rx="2"/></svg>
-            ${assetCount} ${assetCount === 1 ? 'asset' : 'assets'}
+            ${ASSET_MONITOR_ICON}
+            <span>${assetCount} ${assetCount === 1 ? 'asset' : 'assets'}</span>
           </div>
         </div>
       </div>`;
