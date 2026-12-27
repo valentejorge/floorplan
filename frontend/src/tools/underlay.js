@@ -15,6 +15,7 @@ const ALLOWED_MIME_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/
 
 let currentUnderlay = null;
 let underlayImageNode = null;
+let underlayExpanded = false;
 
 /**
  * Pure validator & normalizer for serialized blueprint underlay payloads.
@@ -71,6 +72,7 @@ export function getUnderlayState() {
  */
 export function clearUnderlay(commit = false) {
   currentUnderlay = null;
+  underlayExpanded = false;
   if (underlayImageNode) {
     underlayImageNode.destroy();
     underlayImageNode = null;
@@ -102,16 +104,30 @@ function applyUnderlayPropsToNode() {
 }
 
 /**
+ * Expands or collapses the Opacity & Scale disclosure section inside the Layers Blueprint card.
+ */
+export function setUnderlayExpanded(expanded) {
+  underlayExpanded = Boolean(expanded);
+  syncUnderlayUi();
+}
+
+/**
  * Loads a blueprint underlay onto `backgroundLayer` (called on room load, Undo/Redo, or Upload).
  */
-export function loadUnderlay(rawData, { fitIfEmpty = false } = {}) {
+export function loadUnderlay(rawData, { fitIfEmpty = false, expandControls = false } = {}) {
   const normalized = normalizeUnderlayData(rawData);
   if (!normalized) {
     clearUnderlay(false);
     return;
   }
 
+  const isSameSrc = Boolean(currentUnderlay && currentUnderlay.src === normalized.src);
   currentUnderlay = normalized;
+  if (expandControls) {
+    underlayExpanded = true;
+  } else if (!isSameSrc) {
+    underlayExpanded = false;
+  }
   syncUnderlayUi();
 
   if (!backgroundLayer) return;
@@ -162,11 +178,13 @@ export function loadUnderlay(rawData, { fitIfEmpty = false } = {}) {
 }
 
 /**
- * Syncs the Blueprint Underlay UI controls inside the Build tab with `currentUnderlay`.
+ * Syncs the Blueprint Underlay UI controls inside the Layers tab with `currentUnderlay`.
  */
 export function syncUnderlayUi() {
   const emptyWrap = document.getElementById('underlay-empty-state');
   const activeWrap = document.getElementById('underlay-controls');
+  const slidersWrap = document.getElementById('underlay-sliders');
+  const btnExpand = document.getElementById('btn-underlay-expand');
   const nameEl = document.getElementById('underlay-file-name');
   const opacityInput = document.getElementById('underlay-opacity');
   const opacityVal = document.getElementById('underlay-opacity-val');
@@ -174,17 +192,36 @@ export function syncUnderlayUi() {
   const scaleVal = document.getElementById('underlay-scale-val');
   const btnVis = document.getElementById('btn-underlay-visibility');
   const btnLock = document.getElementById('btn-underlay-lock');
+  const tabDot = document.getElementById('layers-tab-underlay-dot');
+
+  if (tabDot) {
+    tabDot.classList.toggle('is-visible', Boolean(currentUnderlay));
+  }
 
   if (!emptyWrap || !activeWrap) return;
 
   if (!currentUnderlay) {
     emptyWrap.style.display = 'block';
     activeWrap.style.display = 'none';
+    activeWrap.classList.remove('is-expanded');
+    if (slidersWrap) slidersWrap.style.display = 'none';
+    if (btnExpand) btnExpand.setAttribute('aria-expanded', 'false');
     return;
   }
 
   emptyWrap.style.display = 'none';
   activeWrap.style.display = 'flex';
+  activeWrap.classList.toggle('is-expanded', underlayExpanded);
+
+  if (slidersWrap) {
+    slidersWrap.style.display = underlayExpanded ? 'flex' : 'none';
+  }
+  if (btnExpand) {
+    btnExpand.setAttribute('aria-expanded', underlayExpanded ? 'true' : 'false');
+    btnExpand.title = underlayExpanded
+      ? 'Collapse opacity and scale controls'
+      : 'Expand opacity and scale controls';
+  }
 
   if (nameEl) {
     nameEl.textContent = currentUnderlay.name;
@@ -258,6 +295,7 @@ function readAndCompressImageFile(file) {
 export function bindUnderlayControls() {
   const btnUpload = document.getElementById('btn-underlay-upload');
   const fileInput = document.getElementById('underlay-file-input');
+  const btnExpand = document.getElementById('btn-underlay-expand');
   const opacityInput = document.getElementById('underlay-opacity');
   const scaleInput = document.getElementById('underlay-scale');
   const btnVis = document.getElementById('btn-underlay-visibility');
@@ -274,6 +312,12 @@ export function bindUnderlayControls() {
   });
 
   btnUpload?.addEventListener('click', () => fileInput?.click());
+
+  btnExpand?.addEventListener('click', () => {
+    if (!currentUnderlay) return;
+    underlayExpanded = !underlayExpanded;
+    syncUnderlayUi();
+  });
 
   fileInput?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
@@ -297,7 +341,7 @@ export function bindUnderlayControls() {
           visible: true,
           locked: true,
         },
-        { fitIfEmpty: true }
+        { fitIfEmpty: true, expandControls: true }
       );
       commitHistory();
       notify(`Blueprint "${file.name}" loaded for tracing. Unlock it to reposition.`, 'success');

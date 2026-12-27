@@ -310,7 +310,7 @@ export const APP_SHELL_HTML = `
           <button type="button" class="fp-edit-tab is-active" role="tab" data-tab="build" aria-selected="true" aria-controls="build-tab-panel">Build</button>
           <button type="button" class="fp-edit-tab" role="tab" data-tab="furniture" aria-selected="false" aria-controls="furniture-catalog-panel">Furniture</button>
           <button type="button" class="fp-edit-tab" role="tab" data-tab="assets" aria-selected="false" aria-controls="assets-catalog-panel">Assets</button>
-          <button type="button" class="fp-edit-tab" role="tab" data-tab="layers" aria-selected="false" aria-controls="layers-body">Layers</button>
+          <button type="button" class="fp-edit-tab" role="tab" data-tab="layers" aria-selected="false" aria-controls="layers-tab-panel">Layers<span id="layers-tab-underlay-dot" class="fp-tab-dot" aria-hidden="true"></span></button>
         </div>
 
         <!-- ── Build Tab Panel (Walls + Floor Zones) ────────────────── -->
@@ -407,58 +407,6 @@ export const APP_SHELL_HTML = `
             </div>
           </div>
 
-          <div class="fp-build-section">
-            <div class="fp-build-section__header">
-              <span class="fp-build-section__title">Blueprint Underlay</span>
-            </div>
-
-            <input type="file" id="underlay-file-input" accept="image/png,image/jpeg,image/webp" hidden />
-
-            <div id="underlay-empty-state">
-              <button type="button" id="btn-underlay-upload" class="fp-underlay-upload-btn">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="3" y="3" width="18" height="18" rx="2"/>
-                  <circle cx="8.5" cy="8.5" r="1.5"/>
-                  <polyline points="21 15 16 10 5 21"/>
-                </svg>
-                <span>Import Blueprint (PNG/JPG)</span>
-              </button>
-            </div>
-
-            <div id="underlay-controls" class="fp-underlay-card" style="display:none;">
-              <div class="fp-underlay-card__top">
-                <span id="underlay-file-name" class="fp-underlay-card__name">blueprint.png</span>
-                <div class="fp-underlay-card__actions">
-                  <button type="button" id="btn-underlay-visibility" class="fp-underlay-icon-btn is-active" title="Hide Blueprint" aria-pressed="true">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                  </button>
-                  <button type="button" id="btn-underlay-lock" class="fp-underlay-icon-btn is-locked" title="Unlock to reposition blueprint" aria-pressed="true">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                  </button>
-                  <button type="button" id="btn-underlay-remove" class="fp-underlay-icon-btn fp-underlay-icon-btn--danger" title="Remove Blueprint">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                  </button>
-                </div>
-              </div>
-
-              <div class="fp-underlay-slider">
-                <div class="fp-prop-row">
-                  <span class="fp-text-muted">Opacity</span>
-                  <span id="underlay-opacity-val" class="fp-text-body">35%</span>
-                </div>
-                <input type="range" id="underlay-opacity" min="10" max="85" step="5" value="35" class="fp-range-input" />
-              </div>
-
-              <div class="fp-underlay-slider">
-                <div class="fp-prop-row">
-                  <span class="fp-text-muted">Scale</span>
-                  <span id="underlay-scale-val" class="fp-text-body">100%</span>
-                </div>
-                <input type="range" id="underlay-scale" min="25" max="250" step="5" value="100" class="fp-range-input" />
-              </div>
-            </div>
-          </div>
-
           <p class="fp-build-tip">Click any wall or floor style to draw. Walls snap to corners automatically — press <strong>Backspace</strong> to undo a corner, or click a wall to drag its vertices. Doors &amp; Windows auto-align to walls.</p>
         </div>
 
@@ -488,9 +436,71 @@ export const APP_SHELL_HTML = `
           <div class="fp-nav-empty">Loading IT Assets...</div>
         </div>
 
-        <!-- Edit Mode Default: Layers Tree -->
-        <div id="layers-body" class="fp-explorer__body" style="display: none;">
-          <div class="fp-nav-empty">No Layers</div>
+        <!-- Edit Mode: Layers Tab Panel (Layers Tree + Pinned Blueprint Underlay Base Layer) -->
+        <div id="layers-tab-panel" class="fp-dock-tab-panel fp-layers-panel" data-tab-panel="layers" style="display: none;">
+          <div id="layers-body" class="fp-explorer__body fp-layers-tree">
+            <div class="fp-nav-empty">No Layers</div>
+          </div>
+
+          <div id="underlay-panel" class="fp-underlay-dock">
+            <div class="fp-underlay-dock__label">
+              <span class="fp-explorer__category-dot" style="background-color: var(--fp-primary, #961B7E);"></span>
+              <span>Blueprint Underlay</span>
+            </div>
+
+            <input type="file" id="underlay-file-input" class="fp-file-input-hidden" accept="image/png,image/jpeg,image/webp" hidden style="display:none;" />
+
+            <div id="underlay-empty-state">
+              <button type="button" id="btn-underlay-upload" class="fp-underlay-upload-btn">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2"/>
+                  <circle cx="8.5" cy="8.5" r="1.5"/>
+                  <polyline points="21 15 16 10 5 21"/>
+                </svg>
+                <span>Import Blueprint (PNG/JPG)</span>
+              </button>
+            </div>
+
+            <div id="underlay-controls" class="fp-underlay-card" style="display:none;">
+              <div class="fp-underlay-card__top">
+                <button type="button" id="btn-underlay-expand" class="fp-underlay-expand-btn" aria-expanded="false" aria-controls="underlay-sliders" title="Expand opacity and scale controls">
+                  <svg class="fp-underlay-chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                  </svg>
+                  <span id="underlay-file-name" class="fp-underlay-card__name">blueprint.png</span>
+                </button>
+                <div class="fp-underlay-card__actions">
+                  <button type="button" id="btn-underlay-visibility" class="fp-underlay-icon-btn is-active" title="Hide Blueprint" aria-pressed="true">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                  <button type="button" id="btn-underlay-lock" class="fp-underlay-icon-btn is-locked" title="Unlock to reposition blueprint" aria-pressed="true">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </button>
+                  <button type="button" id="btn-underlay-remove" class="fp-underlay-icon-btn fp-underlay-icon-btn--danger" title="Remove Blueprint">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div id="underlay-sliders" class="fp-underlay-sliders" style="display:none;">
+                <div class="fp-underlay-slider">
+                  <div class="fp-prop-row">
+                    <span class="fp-text-muted">Opacity</span>
+                    <span id="underlay-opacity-val" class="fp-text-body">35%</span>
+                  </div>
+                  <input type="range" id="underlay-opacity" min="10" max="85" step="5" value="35" class="fp-range-input" />
+                </div>
+
+                <div class="fp-underlay-slider">
+                  <div class="fp-prop-row">
+                    <span class="fp-text-muted">Scale</span>
+                    <span id="underlay-scale-val" class="fp-text-body">100%</span>
+                  </div>
+                  <input type="range" id="underlay-scale" min="25" max="250" step="5" value="100" class="fp-range-input" />
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Dynamic Details / Inspector Panel -->

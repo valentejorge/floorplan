@@ -17,10 +17,13 @@ describe('Canva-style Edit Mode 4-tab studio dock & bottom pill', () => {
     const buildPanel = document.getElementById('build-tab-panel');
     const furnPanel = document.getElementById('furniture-catalog-panel');
     const assetsPanel = document.getElementById('assets-catalog-panel');
-    const layersPanel = document.getElementById('layers-body');
+    const layersPanel = document.getElementById('layers-tab-panel');
+    const underlayPanel = document.getElementById('underlay-panel');
 
     expect(buildPanel.style.display).toBe('flex');
     expect(furnPanel.style.display).toBe('none');
+    expect(buildPanel.contains(underlayPanel)).toBe(false);
+    expect(layersPanel.contains(underlayPanel)).toBe(true);
 
     setActiveEditTab('furniture');
     expect(furnPanel.style.display).toBe('flex');

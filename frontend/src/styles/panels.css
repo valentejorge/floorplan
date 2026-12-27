@@ -208,13 +208,11 @@
   box-sizing: border-box;
 }
 
-.fp-layout.is-editing .fp-dock-tab-panel,
-.fp-layout.is-editing #layers-body {
+.fp-layout.is-editing .fp-dock-tab-panel {
   transition: transform 0.28s cubic-bezier(0.2, 0, 0, 1), opacity 0.22s ease;
 }
 
-.fp-layout.is-editing #explorer-panel.has-inspector-open .fp-dock-tab-panel,
-.fp-layout.is-editing #explorer-panel.has-inspector-open #layers-body {
+.fp-layout.is-editing #explorer-panel.has-inspector-open .fp-dock-tab-panel {
   transform: translateX(-14px);
   opacity: 0.22;
   pointer-events: none;

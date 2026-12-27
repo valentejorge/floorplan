@@ -42,7 +42,7 @@ export function setActiveEditTab(tabName) {
     build: document.getElementById('build-tab-panel'),
     furniture: document.getElementById('furniture-catalog-panel'),
     assets: document.getElementById('assets-catalog-panel'),
-    layers: document.getElementById('layers-body'),
+    layers: document.getElementById('layers-tab-panel'),
   };
 
   Object.entries(panels).forEach(([key, el]) => {
@@ -149,7 +149,7 @@ export function bindToolbar() {
       syncCursorAndHint(mapStore.getActiveTool());
     } else {
       dismissEditInspector();
-      ['build-tab-panel', 'furniture-catalog-panel', 'assets-catalog-panel', 'layers-body'].forEach((id) => {
+      ['build-tab-panel', 'furniture-catalog-panel', 'assets-catalog-panel', 'layers-tab-panel'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.style.display = 'none';
       });
