@@ -5,15 +5,18 @@ declare(strict_types=1);
 /**
  * scripts/seed-realistic-office.php
  *
- * Replaces AI-generated demo rooms in the development OCS database with
- * realistic, proportionally scaled (1px = 1cm) office floorplans built to
- * match the calibrated Floorplan CAD library (160x80cm desks, 80cm doors,
- * 120cm windows, 80x80cm server racks).
+ * Replaces all AI-generated demo rooms across HQ Tower, Innovation Hub,
+ * and Logistics Center in the development OCS database with realistic,
+ * proportionally scaled (1px = 1cm) floorplans built to match the
+ * calibrated Floorplan CAD library (160x80cm desks, 80cm doors, 120cm
+ * windows, 80x80cm server racks).
  *
- * Preserves "IT Service Desk" (room 4) untouched.
+ * Preserves "IT Service Desk" (room 4) untouched and leaves NOC monitor
+ * workstations (#27, #28) unmapped for Assets tab drag-and-drop testing.
  *
  * Usage:
  *   php -d extension=pdo_mysql scripts/seed-realistic-office.php
+ *   php -d extension=pdo_mysql scripts/seed-realistic-office.php --only="AI Research & Data Center,UX/UI Design Studio"
  */
 
 require_once __DIR__ . '/../dist/floorplan/require/MapEngine.php';
@@ -327,8 +330,204 @@ $layouts['Finance & HR Suite'] = [
     ],
 ];
 
+// ── 6. AI Research & Data Center (11.2m x 6.8m) ──────────────────────────────
+$aiFurniture = [
+    // GPU Compute Cold-Aisle Cage (west wing behind acoustic glass)
+    makeItem('f-ai-r1', 'GPU Cluster Rack 01', 'rack_cabinet', 180, 250, 0, 6),
+    makeItem('f-ai-r2', 'NVMe Storage Rack 02', 'rack_cabinet', 280, 250, 0),
+    makeItem('f-ai-r3', 'InfiniBand Core Rack 03', 'rack_cabinet', 380, 250, 0),
+    makeItem('f-ai-ac1', 'Liquid-Assist CRAC A', 'ac_unit', 120, 560, 0),
+    makeItem('f-ai-ac2', 'Liquid-Assist CRAC B', 'ac_unit', 310, 715, 90),
+    // ML Research Lab (east wing)
+    makeWorkstation('f-ai-dev1', 'ML Researcher 1', 740, 240, 180, 'desk_straight', 'desktop_dual', 'executive_chair', 9),
+    makeWorkstation('f-ai-dev2', 'ML Researcher 2', 960, 240, 180, 'desk_straight', 'desktop_dual', 'executive_chair', 13),
+    makeWorkstation('f-ai-bench', 'Benchmarking Bench', 1060, 600, 0, 'desk_small', 'laptop', 'office_chair', null),
+    // Round Research Huddle Table
+    makeItem('f-ai-huddle', 'Research Huddle Table', 'desk_round', 750, 560, 0),
+    makeItem('f-ai-hchairs', 'Huddle Chairs', 'meeting_chairs_4', 750, 560, 0),
+    makeItem('f-ai-phone', 'Conference Phone', 'conference_phone', 750, 560, 0),
+    // Telemetry Wall Monitor & Amenities
+    makeItem('f-ai-mon', 'GPU Telemetry Display', 'monitor_wall', 850, 98, 0),
+    makeItem('f-ai-cooler', 'Water Dispenser', 'water_cooler', 600, 140, 0),
+    makeItem('f-ai-plant', 'Lab Corner Plant', 'plant', 1140, 140, 0),
+    // Doors & Windows
+    makeItem('f-ai-door-main', 'Lab Entry Door', 'door', 760, 760, 0),
+    makeItem('f-ai-door-cage', 'GPU Cage Access Door', 'door', 540, 560, 270),
+    makeItem('f-ai-win1', 'North Lab Window 1', 'window', 740, 80, 0),
+    makeItem('f-ai-win2', 'North Lab Window 2', 'window', 980, 80, 0),
+    makeItem('f-ai-win3', 'East Lab Window', 'window', 1200, 420, 90),
+];
+
+$layouts['AI Research & Data Center'] = [
+    'width' => 1280,
+    'height' => 840,
+    'architecture' => [
+        'floor_zones' => [
+            ['id' => 'z-ai-cage', 'name' => 'GPU Raised Anti-Static Floor', 'x' => 80, 'y' => 80, 'width' => 460, 'height' => 680, 'fill' => '#8fa8c8', 'opacity' => 0.36, 'locked' => false, 'layer' => 'floor'],
+            ['id' => 'z-ai-lab', 'name' => 'AI Research Lab Floor', 'x' => 540, 'y' => 80, 'width' => 660, 'height' => 680, 'fill' => '#9ab8a0', 'opacity' => 0.28, 'locked' => false, 'layer' => 'floor'],
+        ],
+        'walls' => [
+            ['id' => 'w-ai-ext', 'name' => 'R&D Lab Perimeter', 'wallType' => 'exterior', 'points' => [80, 80, 1200, 80, 1200, 760, 80, 760, 80, 80], 'locked' => false, 'layer' => 'architecture'],
+            ['id' => 'w-ai-glass', 'name' => 'GPU Cage Glass Wall', 'wallType' => 'glass', 'points' => [540, 80, 540, 760], 'locked' => false, 'layer' => 'architecture'],
+        ],
+        'doors' => [],
+        'furniture' => $aiFurniture,
+    ],
+];
+
+// ── 7. UX/UI Design Studio (11.6m x 7.2m) ────────────────────────────────────
+$uxFurniture = [
+    // UX Lead Corner L-Desk (NW)
+    makeWorkstation('f-ux-lead', 'UX Lead Studio Desk', 250, 240, 0, 'desk_l', 'macbook', 'executive_chair', 12),
+    // CAD / Architecture Dual-Monitor Pod (SW)
+    makeWorkstation('f-ux-cad1', 'CAD Architect Desk 1', 260, 540, 180, 'desk_straight', 'desktop_dual', 'executive_chair', 10),
+    makeWorkstation('f-ux-cad2', 'CAD Architect Desk 2', 460, 540, 180, 'desk_straight', 'desktop_dual', 'executive_chair', 11),
+    makeItem('f-ux-div1', 'Studio Pod Divider 1', 'office_partition_160', 260, 590, 0),
+    makeItem('f-ux-div2', 'Studio Pod Divider 2', 'office_partition_160', 460, 590, 0),
+    makeWorkstation('f-ux-proto', 'Prototype Testing Desk', 260, 640, 0, 'desk_straight', 'laptop', 'office_chair', null),
+    makeWorkstation('f-ux-print', 'Plotter & Print Station', 460, 640, 0, 'desk_small', 'printer_unit', 'none', null),
+    // Design Critique Table (NE)
+    makeItem('f-ux-critique', 'Design Critique Table', 'meeting_table', 960, 250, 0),
+    makeItem('f-ux-cchairs', 'Critique Chairs', 'meeting_chairs_6', 960, 250, 0),
+    makeItem('f-ux-cphone', 'Studio Speakerphone', 'conference_phone', 960, 250, 0),
+    makeItem('f-ux-display', 'Critique Display Wall', 'monitor_wall', 1222, 250, 90),
+    // Creative Lounge (SE)
+    makeItem('f-ux-sofa1', 'Studio Sofa West', 'sofa', 900, 620, 90),
+    makeItem('f-ux-sofa2', 'Studio Sofa East', 'sofa', 1160, 620, 270),
+    makeItem('f-ux-coffee', 'Lounge Table', 'desk_round', 1030, 620, 0),
+    // Decor & Amenities
+    makeItem('f-ux-cooler', 'Water Dispenser', 'water_cooler', 660, 135, 0),
+    makeItem('f-ux-plant1', 'Studio Plant NW', 'plant', 130, 130, 0),
+    makeItem('f-ux-plant2', 'Studio Plant NE', 'plant', 1190, 130, 0),
+    makeItem('f-ux-plant3', 'Studio Plant SE', 'plant', 1190, 750, 0),
+    // Entry Door & Panoramic Studio Windows
+    makeItem('f-ux-door', 'Studio Main Door', 'door', 680, 800, 0),
+    makeItem('f-ux-win1', 'North Window 1', 'window', 280, 80, 0),
+    makeItem('f-ux-win2', 'North Window 2', 'window', 560, 80, 0),
+    makeItem('f-ux-win3', 'North Window 3', 'window', 960, 80, 0),
+    makeItem('f-ux-win4', 'West Window', 'window', 80, 420, 90),
+];
+
+$layouts['UX/UI Design Studio'] = [
+    'width' => 1320,
+    'height' => 880,
+    'architecture' => [
+        'floor_zones' => [
+            ['id' => 'z-ux-main', 'name' => 'Studio Hardwood Floor', 'x' => 80, 'y' => 80, 'width' => 1160, 'height' => 720, 'fill' => '#c4b896', 'opacity' => 0.36, 'locked' => false, 'layer' => 'floor'],
+            ['id' => 'z-ux-lounge', 'name' => 'Creative Lounge Rug', 'x' => 800, 'y' => 440, 'width' => 440, 'height' => 360, 'fill' => '#dbb8a0', 'opacity' => 0.44, 'locked' => false, 'layer' => 'floor'],
+        ],
+        'walls' => [
+            ['id' => 'w-ux-ext', 'name' => 'Design Studio Perimeter', 'wallType' => 'exterior', 'points' => [80, 80, 1240, 80, 1240, 800, 80, 800, 80, 80], 'locked' => false, 'layer' => 'architecture'],
+            ['id' => 'w-ux-div', 'name' => 'Lounge Glass Screen', 'wallType' => 'glass', 'points' => [800, 440, 800, 800], 'locked' => false, 'layer' => 'architecture'],
+        ],
+        'doors' => [],
+        'furniture' => $uxFurniture,
+    ],
+];
+
+// ── 8. NOC - Network Operations Center (11.6m x 7.2m) ────────────────────────
+// Keeps #27 (DESKTOP-NOC-MON01) and #28 (DESKTOP-NOC-MON02) unmapped so users
+// can drag them straight from the Assets tab onto these NOC consoles.
+$nocFurniture = [
+    // 3-Screen Command Video Wall (north wall)
+    makeItem('f-noc-vw1', 'Video Wall Left', 'monitor_wall', 300, 98, 0),
+    makeItem('f-noc-vw2', 'Video Wall Center', 'monitor_wall', 510, 98, 0),
+    makeItem('f-noc-vw3', 'Video Wall Right', 'monitor_wall', 720, 98, 0),
+    // Tier 1 Operator Consoles facing Video Wall
+    makeWorkstation('f-noc-op1', 'NOC Console 01', 300, 300, 0, 'desk_straight', 'desktop_dual', 'executive_chair', null),
+    makeWorkstation('f-noc-op2', 'NOC Console 02', 510, 300, 0, 'desk_straight', 'desktop_dual', 'executive_chair', null),
+    makeWorkstation('f-noc-op3', 'NOC Console 03', 720, 300, 0, 'desk_straight', 'desktop_dual', 'executive_chair', null),
+    // Tier 2 Senior Incident Analyst Consoles
+    makeWorkstation('f-noc-sr1', 'Senior Analyst Console 04', 380, 540, 0, 'desk_straight', 'desktop_dual', 'executive_chair', null),
+    makeWorkstation('f-noc-sr2', 'Senior Analyst Console 05', 640, 540, 0, 'desk_straight', 'desktop_dual', 'executive_chair', null),
+    // East Telecom & Core Routing Bay (behind glass wall)
+    makeItem('f-noc-r1', 'Core Router Rack A', 'rack_cabinet', 1040, 200, 0),
+    makeItem('f-noc-r2', 'Firewall & Patch Rack B', 'rack_cabinet', 1140, 200, 0),
+    makeWorkstation('f-noc-patch', 'Telemetry Diagnostic Desk', 1090, 440, 0, 'desk_small', 'laptop', 'office_chair', null),
+    makeItem('f-noc-ac', 'Telecom CRAC Unit', 'ac_unit', 1195, 650, 0),
+    // Amenities & Decor
+    makeItem('f-noc-cooler', 'Water Dispenser', 'water_cooler', 140, 735, 0),
+    makeItem('f-noc-plant', 'Operations Plant', 'plant', 140, 140, 0),
+    // Doors & Windows
+    makeItem('f-noc-door-main', 'NOC Secure Entry', 'door', 510, 800, 0),
+    makeItem('f-noc-door-tel', 'Telecom Bay Door', 'door', 940, 620, 270),
+    makeItem('f-noc-win1', 'West Observation Window 1', 'window', 80, 300, 90),
+    makeItem('f-noc-win2', 'West Observation Window 2', 'window', 80, 540, 90),
+];
+
+$layouts['NOC - Network Operations Center'] = [
+    'width' => 1320,
+    'height' => 880,
+    'architecture' => [
+        'floor_zones' => [
+            ['id' => 'z-noc-ops', 'name' => 'NOC Operations Floor', 'x' => 80, 'y' => 80, 'width' => 860, 'height' => 720, 'fill' => '#8fa8c8', 'opacity' => 0.30, 'locked' => false, 'layer' => 'floor'],
+            ['id' => 'z-noc-tel', 'name' => 'Core Telecom Raised Floor', 'x' => 940, 'y' => 80, 'width' => 300, 'height' => 720, 'fill' => '#7a9a8a', 'opacity' => 0.34, 'locked' => false, 'layer' => 'floor'],
+        ],
+        'walls' => [
+            ['id' => 'w-noc-ext', 'name' => 'NOC Perimeter', 'wallType' => 'exterior', 'points' => [80, 80, 1240, 80, 1240, 800, 80, 800, 80, 80], 'locked' => false, 'layer' => 'architecture'],
+            ['id' => 'w-noc-glass', 'name' => 'Telecom Glass Partition', 'wallType' => 'glass', 'points' => [940, 80, 940, 800], 'locked' => false, 'layer' => 'architecture'],
+        ],
+        'doors' => [],
+        'furniture' => $nocFurniture,
+    ],
+];
+
+// ── 9. Warehouse & Dispatch Office (11.6m x 6.8m) ────────────────────────────
+$whFurniture = [
+    // Dispatch & Inventory Office (west)
+    makeWorkstation('f-wh-disp', 'Dispatch Control Desk', 240, 240, 0, 'desk_l', 'desktop_dual', 'office_chair', 29),
+    makeWorkstation('f-wh-inv', 'Inventory Control Desk', 250, 540, 0, 'desk_straight', 'desktop_dual', 'office_chair', 30),
+    makeWorkstation('f-wh-print', 'Manifest & Label Printer', 470, 540, 0, 'desk_small', 'printer_unit', 'none', null),
+    makeItem('f-wh-brief', 'Driver Check-In Table', 'desk_round', 470, 240, 0),
+    makeItem('f-wh-bchair1', 'Check-In Chair North', 'office_chair', 470, 155, 180),
+    makeItem('f-wh-bchair2', 'Check-In Chair South', 'office_chair', 470, 325, 0),
+    makeItem('f-wh-cooler', 'Water Dispenser', 'water_cooler', 135, 695, 0),
+    makeItem('f-wh-plant', 'Office Plant', 'plant', 560, 135, 0),
+    // Staging & Receiving Bay (east)
+    makeWorkstation('f-wh-pack1', 'Packing Bench North', 780, 260, 90, 'desk_straight', 'laptop', 'none', null),
+    makeWorkstation('f-wh-pack2', 'Packing Bench South', 780, 520, 90, 'desk_straight', 'printer_unit', 'none', null),
+    makeItem('f-wh-rack', 'RF Scanner & Net Cabinet', 'rack_cabinet', 1150, 160, 0),
+    makeItem('f-wh-board', 'Dispatch Status Display', 'monitor_wall', 930, 98, 0),
+    // Doors & Windows
+    makeItem('f-wh-door-main', 'Office Entry Door', 'door', 320, 760, 0),
+    makeItem('f-wh-door-bay', 'Staging Bay Access Door', 'door', 620, 600, 270),
+    makeItem('f-wh-door-dock', 'Receiving Bay Door', 'door', 1240, 420, 270),
+    makeItem('f-wh-win1', 'North Office Window', 'window', 260, 80, 0),
+    makeItem('f-wh-win2', 'South Bay Window', 'window', 930, 760, 0),
+];
+
+$layouts['Warehouse & Dispatch Office'] = [
+    'width' => 1320,
+    'height' => 840,
+    'architecture' => [
+        'floor_zones' => [
+            ['id' => 'z-wh-office', 'name' => 'Dispatch Office Tile', 'x' => 80, 'y' => 80, 'width' => 540, 'height' => 680, 'fill' => '#e8e0d0', 'opacity' => 0.45, 'locked' => false, 'layer' => 'floor'],
+            ['id' => 'z-wh-bay', 'name' => 'Warehouse Concrete Bay', 'x' => 620, 'y' => 80, 'width' => 620, 'height' => 680, 'fill' => '#b8bec4', 'opacity' => 0.36, 'locked' => false, 'layer' => 'floor'],
+            ['id' => 'z-wh-dock', 'name' => 'Loading Dock Staging Zone', 'x' => 920, 'y' => 230, 'width' => 290, 'height' => 450, 'fill' => '#d4cfc4', 'opacity' => 0.55, 'locked' => false, 'layer' => 'floor'],
+        ],
+        'walls' => [
+            ['id' => 'w-wh-ext', 'name' => 'Logistics Suite Perimeter', 'wallType' => 'exterior', 'points' => [80, 80, 1240, 80, 1240, 760, 80, 760, 80, 80], 'locked' => false, 'layer' => 'architecture'],
+            ['id' => 'w-wh-div1', 'name' => 'Office Partition Wall', 'wallType' => 'interior', 'points' => [620, 80, 620, 360], 'locked' => false, 'layer' => 'architecture'],
+            ['id' => 'w-wh-div2', 'name' => 'Bay Observation Glass', 'wallType' => 'glass', 'points' => [620, 360, 620, 760], 'locked' => false, 'layer' => 'architecture'],
+        ],
+        'doors' => [],
+        'furniture' => $whFurniture,
+    ],
+];
+
+// Optional --only="Room A,Room B" CLI filter to avoid redundant revisions on untouched rooms
+$onlyFilter = null;
+foreach (array_slice($argv ?? [], 1) as $arg) {
+    if (str_starts_with($arg, '--only=')) {
+        $onlyFilter = array_map('trim', explode(',', substr($arg, 7)));
+    }
+}
+
 $updatedCount = 0;
 foreach ($layouts as $roomName => $spec) {
+    if ($onlyFilter !== null && !in_array($roomName, $onlyFilter, true)) {
+        continue;
+    }
     if (!isset($roomIds[$roomName])) {
         fwrite(STDERR, "[skip] Room not found: {$roomName}\n");
         continue;
