@@ -1,10 +1,10 @@
 /**
  * panels/hosts-panel.js — View-mode IT Hosts list and host details inspector.
  */
-import Konva from 'konva';
 import { getLayerFurniture, getTransformer } from '../engine.js';
 import { escapeHtml } from '../utils/dom.js';
 import { computeInventoryHealth } from '../utils/inventory-health.js';
+import { highlightFocusNode } from '../utils/focus-highlight.js';
 
 /**
  * Renders host details in the bottom properties panel (View Mode).
@@ -128,23 +128,6 @@ export function renderHostsList(body, { selectedNodeId, onSelectNode }) {
     `;
 
     item.addEventListener('click', () => {
-      const pulse = new Konva.Circle({
-        x: parentGroup.x(),
-        y: parentGroup.y(),
-        radius: 30,
-        stroke: '#961B7E',
-        strokeWidth: 2,
-        opacity: 1,
-      });
-      furnitureLayer.add(pulse);
-      new Konva.Tween({
-        node: pulse,
-        duration: 1,
-        radius: 100,
-        opacity: 0,
-        onFinish: () => pulse.destroy(),
-      }).play();
-
       const layout = document.getElementById('main-layout');
       if (layout && layout.classList.contains('is-editing')) {
         const tr = getTransformer();
@@ -152,6 +135,7 @@ export function renderHostsList(body, { selectedNodeId, onSelectNode }) {
         tr.getLayer().batchDraw();
       }
       onSelectNode(parentGroup.id());
+      highlightFocusNode(parentGroup, furnitureLayer);
     });
 
     list.appendChild(item);

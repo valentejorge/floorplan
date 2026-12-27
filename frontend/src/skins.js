@@ -29,21 +29,95 @@ export const SVG_TABLES = {
 export const SVG_CHAIRS = {
   office_chair: `<svg xmlns="http://www.w3.org/2000/svg" width="46" height="46" viewBox="0 0 46 46"><rect x="7" y="10" width="32" height="26" rx="8" fill="#334155" stroke="#1e293b" stroke-width="1"/><rect x="3" y="16" width="6" height="14" rx="3" fill="#64748b"/><rect x="37" y="16" width="6" height="14" rx="3" fill="#64748b"/><rect x="11" y="2" width="24" height="8" rx="4" fill="#475569"/></svg>`,
   executive_chair: `<svg xmlns="http://www.w3.org/2000/svg" width="54" height="54" viewBox="0 0 54 54"><rect x="8" y="10" width="38" height="34" rx="10" fill="#0f172a" stroke="#000000" stroke-width="1"/><rect x="3" y="18" width="7" height="18" rx="3.5" fill="#334155"/><rect x="44" y="18" width="7" height="18" rx="3.5" fill="#334155"/><rect x="12" y="2" width="30" height="12" rx="4" fill="#1e293b"/></svg>`,
-  meeting_chairs_4: `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
-    <g transform="translate(67, -10)"><rect x="7" y="10" width="32" height="26" rx="8" fill="#334155"/><rect x="11" y="2" width="24" height="8" rx="4" fill="#475569"/></g>
-    <g transform="translate(67, 144) rotate(180 23 23)"><rect x="7" y="10" width="32" height="26" rx="8" fill="#334155"/><rect x="11" y="2" width="24" height="8" rx="4" fill="#475569"/></g>
-    <g transform="translate(-10, 67) rotate(270 23 23)"><rect x="7" y="10" width="32" height="26" rx="8" fill="#334155"/><rect x="11" y="2" width="24" height="8" rx="4" fill="#475569"/></g>
-    <g transform="translate(144, 67) rotate(90 23 23)"><rect x="7" y="10" width="32" height="26" rx="8" fill="#334155"/><rect x="11" y="2" width="24" height="8" rx="4" fill="#475569"/></g>
+  meeting_chairs_4: `<svg xmlns="http://www.w3.org/2000/svg" width="216" height="216" viewBox="0 0 216 216">
+    <!-- North -->
+    <g transform="translate(85, 8)">
+      <rect x="7" y="11" width="32" height="28" rx="7" fill="#334155" stroke="#1e293b" stroke-width="1"/>
+      <rect x="11" y="15" width="24" height="20" rx="4" fill="#475569" opacity="0.45"/>
+      <rect x="2" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="38" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="8" y="2" width="30" height="9" rx="4.5" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+      <rect x="13" y="4.5" width="20" height="3" rx="1.5" fill="#475569"/>
+    </g>
+    <!-- South -->
+    <g transform="translate(85, 162) rotate(180 23 23)">
+      <rect x="7" y="11" width="32" height="28" rx="7" fill="#334155" stroke="#1e293b" stroke-width="1"/>
+      <rect x="11" y="15" width="24" height="20" rx="4" fill="#475569" opacity="0.45"/>
+      <rect x="2" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="38" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="8" y="2" width="30" height="9" rx="4.5" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+      <rect x="13" y="4.5" width="20" height="3" rx="1.5" fill="#475569"/>
+    </g>
+    <!-- West -->
+    <g transform="translate(8, 85) rotate(270 23 23)">
+      <rect x="7" y="11" width="32" height="28" rx="7" fill="#334155" stroke="#1e293b" stroke-width="1"/>
+      <rect x="11" y="15" width="24" height="20" rx="4" fill="#475569" opacity="0.45"/>
+      <rect x="2" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="38" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="8" y="2" width="30" height="9" rx="4.5" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+      <rect x="13" y="4.5" width="20" height="3" rx="1.5" fill="#475569"/>
+    </g>
+    <!-- East -->
+    <g transform="translate(162, 85) rotate(90 23 23)">
+      <rect x="7" y="11" width="32" height="28" rx="7" fill="#334155" stroke="#1e293b" stroke-width="1"/>
+      <rect x="11" y="15" width="24" height="20" rx="4" fill="#475569" opacity="0.45"/>
+      <rect x="2" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="38" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="8" y="2" width="30" height="9" rx="4.5" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+      <rect x="13" y="4.5" width="20" height="3" rx="1.5" fill="#475569"/>
+    </g>
   </svg>`,
-  meeting_chairs_6: `<svg xmlns="http://www.w3.org/2000/svg" width="260" height="140" viewBox="0 0 260 140">
-    <!-- Top 3 -->
-    <g transform="translate(40, -10)"><rect x="7" y="10" width="32" height="26" rx="8" fill="#334155"/><rect x="11" y="2" width="24" height="8" rx="4" fill="#475569"/></g>
-    <g transform="translate(107, -10)"><rect x="7" y="10" width="32" height="26" rx="8" fill="#334155"/><rect x="11" y="2" width="24" height="8" rx="4" fill="#475569"/></g>
-    <g transform="translate(174, -10)"><rect x="7" y="10" width="32" height="26" rx="8" fill="#334155"/><rect x="11" y="2" width="24" height="8" rx="4" fill="#475569"/></g>
-    <!-- Bottom 3 -->
-    <g transform="translate(40, 104) rotate(180 23 23)"><rect x="7" y="10" width="32" height="26" rx="8" fill="#334155"/><rect x="11" y="2" width="24" height="8" rx="4" fill="#475569"/></g>
-    <g transform="translate(107, 104) rotate(180 23 23)"><rect x="7" y="10" width="32" height="26" rx="8" fill="#334155"/><rect x="11" y="2" width="24" height="8" rx="4" fill="#475569"/></g>
-    <g transform="translate(174, 104) rotate(180 23 23)"><rect x="7" y="10" width="32" height="26" rx="8" fill="#334155"/><rect x="11" y="2" width="24" height="8" rx="4" fill="#475569"/></g>
+  meeting_chairs_6: `<svg xmlns="http://www.w3.org/2000/svg" width="260" height="192" viewBox="0 0 260 192">
+    <!-- Top 3 ergonomic chairs -->
+    <g transform="translate(43, 8)">
+      <rect x="7" y="11" width="32" height="28" rx="7" fill="#334155" stroke="#1e293b" stroke-width="1"/>
+      <rect x="11" y="15" width="24" height="20" rx="4" fill="#475569" opacity="0.45"/>
+      <rect x="2" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="38" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="8" y="2" width="30" height="9" rx="4.5" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+      <rect x="13" y="4.5" width="20" height="3" rx="1.5" fill="#475569"/>
+    </g>
+    <g transform="translate(107, 8)">
+      <rect x="7" y="11" width="32" height="28" rx="7" fill="#334155" stroke="#1e293b" stroke-width="1"/>
+      <rect x="11" y="15" width="24" height="20" rx="4" fill="#475569" opacity="0.45"/>
+      <rect x="2" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="38" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="8" y="2" width="30" height="9" rx="4.5" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+      <rect x="13" y="4.5" width="20" height="3" rx="1.5" fill="#475569"/>
+    </g>
+    <g transform="translate(171, 8)">
+      <rect x="7" y="11" width="32" height="28" rx="7" fill="#334155" stroke="#1e293b" stroke-width="1"/>
+      <rect x="11" y="15" width="24" height="20" rx="4" fill="#475569" opacity="0.45"/>
+      <rect x="2" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="38" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="8" y="2" width="30" height="9" rx="4.5" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+      <rect x="13" y="4.5" width="20" height="3" rx="1.5" fill="#475569"/>
+    </g>
+    <!-- Bottom 3 ergonomic chairs -->
+    <g transform="translate(43, 138) rotate(180 23 23)">
+      <rect x="7" y="11" width="32" height="28" rx="7" fill="#334155" stroke="#1e293b" stroke-width="1"/>
+      <rect x="11" y="15" width="24" height="20" rx="4" fill="#475569" opacity="0.45"/>
+      <rect x="2" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="38" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="8" y="2" width="30" height="9" rx="4.5" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+      <rect x="13" y="4.5" width="20" height="3" rx="1.5" fill="#475569"/>
+    </g>
+    <g transform="translate(107, 138) rotate(180 23 23)">
+      <rect x="7" y="11" width="32" height="28" rx="7" fill="#334155" stroke="#1e293b" stroke-width="1"/>
+      <rect x="11" y="15" width="24" height="20" rx="4" fill="#475569" opacity="0.45"/>
+      <rect x="2" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="38" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="8" y="2" width="30" height="9" rx="4.5" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+      <rect x="13" y="4.5" width="20" height="3" rx="1.5" fill="#475569"/>
+    </g>
+    <g transform="translate(171, 138) rotate(180 23 23)">
+      <rect x="7" y="11" width="32" height="28" rx="7" fill="#334155" stroke="#1e293b" stroke-width="1"/>
+      <rect x="11" y="15" width="24" height="20" rx="4" fill="#475569" opacity="0.45"/>
+      <rect x="2" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="38" y="14" width="6" height="20" rx="3" fill="#64748b" stroke="#334155" stroke-width="1"/>
+      <rect x="8" y="2" width="30" height="9" rx="4.5" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+      <rect x="13" y="4.5" width="20" height="3" rx="1.5" fill="#475569"/>
+    </g>
   </svg>`,
   none: ``
 };

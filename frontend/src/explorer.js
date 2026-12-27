@@ -134,7 +134,7 @@ export function selectNodeById(nodeId) {
       tr.nodes([]);
       tr.getLayer()?.batchDraw();
 
-      const localRect = node.getClientRect({ relativeTo: node.getParent() });
+      const localRect = node.getClientRect({ skipShadow: true, relativeTo: node.getParent() });
       const ring = new Konva.Rect({
         x: localRect.x - 5,
         y: localRect.y - 5,

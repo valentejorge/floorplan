@@ -70,7 +70,7 @@ export function captureThumbnail() {
           group.cache();
         }
       }
-      if (group.name() === 'view-selection-ring' && group.visible()) {
+      if ((group.name() === 'view-selection-ring' || group.name() === 'fp-focus-reticle') && group.visible()) {
         hiddenOverlays.push({ node: group, parent: null });
         group.visible(false);
       }

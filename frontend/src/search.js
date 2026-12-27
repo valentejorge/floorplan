@@ -1,7 +1,7 @@
-import Konva from 'konva';
 import { api } from './api.js';
 import { notify } from './notify.js';
 import { escapeHtml } from './utils/dom.js';
+import { highlightFocusNode } from './utils/focus-highlight.js';
 import { checkEditMode } from './edit-mode.js';
 import { updateBreadcrumb } from './map-navigator.js';
 import { persistActiveRoomId } from './utils/room-persistence.js';
@@ -236,24 +236,7 @@ export function bindSearch() {
                           if (group) {
                             focusNode(group);
                             selectNodeById(group.id());
-
-                            const pulse = new Konva.Circle({
-                              x: group.x(),
-                              y: group.y(),
-                              radius: 28,
-                              stroke: '#961B7E',
-                              strokeWidth: 2.5,
-                              opacity: 1,
-                              listening: false,
-                            });
-                            furnitureLayer.add(pulse);
-                            new Konva.Tween({
-                              node: pulse,
-                              duration: 0.9,
-                              radius: 95,
-                              opacity: 0,
-                              onFinish: () => pulse.destroy(),
-                            }).play();
+                            highlightFocusNode(group, furnitureLayer);
                           }
                         }
                       );

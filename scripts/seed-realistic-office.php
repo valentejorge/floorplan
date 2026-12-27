@@ -386,9 +386,9 @@ $engFurniture = [
     // Tech Lead Corner L-Desk (NE)
     makeWorkstation('f-eng-lead', 'Engineering Manager Desk', 1020, 220, 0, 'desk_l', 'macbook', 'executive_chair', 20),
 
-    // Enclosed Glass Sprint / Huddle Room (SE)
-    makeItem('f-eng-meet', 'Sprint Meeting Table', 'meeting_table', 980, 620, 0),
+    // Enclosed Glass Sprint / Huddle Room (SE) — chairs placed beneath table edge
     makeItem('f-eng-mchairs', 'Meeting Chairs', 'meeting_chairs_6', 980, 620, 0),
+    makeItem('f-eng-meet', 'Sprint Meeting Table', 'meeting_table', 980, 620, 0),
 
     // Break Nook & Decor
     makeItem('f-eng-cooler', 'Water Cooler', 'water_cooler', 720, 140, 0),
@@ -425,8 +425,8 @@ $execFurniture = [
     makeWorkstation('f-exec-ceo', 'CEO Executive Desk', 280, 260, 0, 'desk_l', 'macbook', 'executive_chair', 15),
     makeItem('f-exec-sofa', 'Executive Sofa', 'sofa', 280, 580, 0),
     makeWorkstation('f-exec-asst', 'Executive Assistant Desk', 640, 200, 180, 'desk_small', 'desktop_dual', 'office_chair', 40),
-    makeItem('f-exec-board', 'Boardroom Table', 'meeting_table', 780, 440, 0),
     makeItem('f-exec-chairs', 'Boardroom Chairs', 'meeting_chairs_6', 780, 440, 0),
+    makeItem('f-exec-board', 'Boardroom Table', 'meeting_table', 780, 440, 0),
     makeItem('f-exec-conf', 'Boardroom AV Controller', 'conference_phone', 780, 440, 0, 39),
     makeItem('f-exec-plant1', 'Corner Plant 1', 'plant', 150, 150, 0),
     makeItem('f-exec-plant2', 'Corner Plant 2', 'plant', 1000, 150, 0),
@@ -499,9 +499,9 @@ $aiFurniture = [
     makeWorkstation('f-ai-dev1', 'ML Researcher 1', 740, 240, 180, 'desk_straight', 'desktop_dual', 'executive_chair', 9),
     makeWorkstation('f-ai-dev2', 'ML Researcher 2', 960, 240, 180, 'desk_straight', 'desktop_dual', 'executive_chair', 13),
     makeWorkstation('f-ai-bench', 'Benchmarking Bench', 1060, 600, 0, 'desk_small', 'laptop', 'office_chair', 45),
-    // Round Research Huddle Table
-    makeItem('f-ai-huddle', 'Research Huddle Table', 'desk_round', 750, 560, 0),
+    // Round Research Huddle Table — chairs tucked under circular edge
     makeItem('f-ai-hchairs', 'Huddle Chairs', 'meeting_chairs_4', 750, 560, 0),
+    makeItem('f-ai-huddle', 'Research Huddle Table', 'desk_round', 750, 560, 0),
     makeItem('f-ai-phone', 'Conference Phone', 'conference_phone', 750, 560, 0),
     // Telemetry Wall Monitor & Amenities
     makeItem('f-ai-mon', 'GPU Telemetry Display', 'monitor_wall', 850, 98, 0),
@@ -544,8 +544,8 @@ $uxFurniture = [
     makeWorkstation('f-ux-proto', 'Prototype Testing Desk', 260, 640, 0, 'desk_straight', 'macbook', 'office_chair', 46),
     makeWorkstation('f-ux-print', 'Plotter & Print Station', 460, 640, 0, 'desk_small', 'printer_unit', 'none', 47),
     // Design Critique Table (NE)
-    makeItem('f-ux-critique', 'Design Critique Table', 'meeting_table', 960, 250, 0),
     makeItem('f-ux-cchairs', 'Critique Chairs', 'meeting_chairs_6', 960, 250, 0),
+    makeItem('f-ux-critique', 'Design Critique Table', 'meeting_table', 960, 250, 0),
     makeItem('f-ux-cphone', 'Studio Speakerphone', 'conference_phone', 960, 250, 0),
     makeItem('f-ux-display', 'Critique Display Wall', 'monitor_wall', 1222, 250, 90),
     // Creative Lounge (SE)
