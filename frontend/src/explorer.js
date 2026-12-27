@@ -22,7 +22,7 @@ import {
   renderAssignedHardware,
   bindLayoutConfigControls,
 } from './panels/layout-config-panel.js';
-import { fadeOutFocusHighlights } from './utils/focus-highlight.js';
+import { fadeOutFocusHighlights, getWorldBounds } from './utils/focus-highlight.js';
 
 export { renderHostDetails, openAssetMicroEdit, renderAssignedHardware };
 
@@ -83,17 +83,15 @@ function clearViewSelectionRings(animate = false) {
     return;
   }
 
-  // Silky exponential Release (280ms StrongEaseOut)
+  // Smooth 120fps opacity-only Ease-Out release (220ms)
   rings.forEach((ring) => {
     ring.name('view-selection-ring-fading');
     if (ring.getStage()) {
       new Konva.Tween({
         node: ring,
-        duration: 0.28,
+        duration: 0.22,
         opacity: 0,
-        scaleX: 1.02,
-        scaleY: 1.02,
-        easing: Konva.Easings.StrongEaseOut,
+        easing: Konva.Easings.EaseOut,
         onFinish: () => {
           ring.destroy();
           (layer.getLayer ? layer.getLayer() : layer)?.batchDraw();
@@ -159,56 +157,32 @@ export function selectNodeById(nodeId) {
         else clearWallVertexHandles();
       });
     } else {
-      // View Mode: never show CAD Transformer handles; show a clean highlight ring on overlayLayer
+      // View Mode: never show CAD Transformer handles; draw crisp Hard-In highlight on overlayLayer
       tr.nodes([]);
       tr.getLayer()?.batchDraw();
 
       const overlay = getOverlayLayer() || node.getParent();
-      const localRect = node.getClientRect({ skipShadow: true, relativeTo: overlay });
+      const rect = getWorldBounds(node);
       const pad = 5;
-      const w = localRect.width + pad * 2;
-      const h = localRect.height + pad * 2;
-      const cx = localRect.x + localRect.width / 2;
-      const cy = localRect.y + localRect.height / 2;
 
       const ring = new Konva.Rect({
-        x: cx,
-        y: cy,
-        offsetX: w / 2,
-        offsetY: h / 2,
-        width: w,
-        height: h,
+        x: rect.x - pad,
+        y: rect.y - pad,
+        width: rect.width + pad * 2,
+        height: rect.height + pad * 2,
         stroke: '#961B7E',
         strokeWidth: 2,
         cornerRadius: 9,
         fill: 'rgba(150, 27, 126, 0.08)',
-        shadowColor: '#961B7E',
-        shadowBlur: 10,
-        shadowOpacity: 0.2,
-        opacity: 0,
-        scaleX: 1.04,
-        scaleY: 1.04,
+        opacity: 1, // Hard-In, zero lag, zero shadowBlur (120fps)
+        perfectDrawEnabled: false,
+        shadowForStrokeEnabled: false,
         name: 'view-selection-ring',
         listening: false,
       });
       overlay?.add(ring);
       ring.moveToBottom();
       (overlay?.getLayer ? overlay.getLayer() : overlay)?.batchDraw();
-
-      // Instant-feel ADSR Attack (55ms StrongEaseOut)
-      if (ring.getStage()) {
-        new Konva.Tween({
-          node: ring,
-          duration: 0.055,
-          opacity: 1,
-          scaleX: 1,
-          scaleY: 1,
-          easing: Konva.Easings.StrongEaseOut,
-        }).play();
-      } else {
-        ring.opacity(1);
-        ring.scale({ x: 1, y: 1 });
-      }
     }
 
     updatePropertiesPanel(node, { onOpenLayoutConfig: openAssetMicroEdit });

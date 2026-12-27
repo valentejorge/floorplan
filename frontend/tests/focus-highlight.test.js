@@ -56,55 +56,35 @@ vi.mock('konva', () => {
 });
 
 import {
-  computeRippleScale,
+  getWorldBounds,
   highlightFocusNode,
   fadeOutFocusHighlights,
 } from '../src/utils/focus-highlight.js';
 
-describe('focus-highlight dual-ripple geometry & Konva safety', () => {
-  it('computes uniform outward expansion for rectangular desks', () => {
-    const scale = computeRippleScale(160, 80, 20);
-    expect(scale.scaleX).toBeCloseTo(1.25, 4);
-    expect(scale.scaleY).toBeCloseTo(1.5, 4);
+describe('focus-highlight 120fps hard-in / ease-out & world alignment', () => {
+  it('measures bounds relative to stage (common ancestor), never a sibling layer', () => {
+    const fakeStage = { isStage: true };
+    const getClientRect = vi.fn(() => ({ x: 360, y: 520, width: 160, height: 80 }));
+    const desk = {
+      getStage: () => fakeStage,
+      getParent: () => ({ isFurnitureGroup: true }),
+      getClientRect,
+    };
+
+    const bounds = getWorldBounds(desk);
+    expect(getClientRect).toHaveBeenCalledWith({ skipShadow: true, relativeTo: fakeStage });
+    expect(bounds).toEqual({ x: 360, y: 520, width: 160, height: 80 });
   });
 
-  it('clamps tiny dimensions safely to avoid division instability', () => {
-    const scale = computeRippleScale(0, 10, 24);
-    expect(scale.scaleX).toBeCloseTo(3.0, 4);
-    expect(scale.scaleY).toBeCloseTo(3.0, 4);
-  });
-
-  it('plays tweens repeatedly on both a Konva.Group (no batchDraw) and a Konva.Layer without throwing', () => {
+  it('draws a single shadow-free Hard-In rect aligned to world bounds and plays opacity-only EaseOut', () => {
     playedTweens.length = 0;
 
-    const parentLayerDraw = vi.fn();
-    const furnitureGroup = {
-      _children: [],
-      add(c) {
-        c._parent = this;
-        this._children.push(c);
-      },
-      find(sel) {
-        const cls = sel.replace(/^\./, '');
-        return this._children.filter((c) => !c._destroyed && c.name() === cls);
-      },
-      getLayer() {
-        return { batchDraw: parentLayerDraw };
-      },
-    };
-
+    const fakeStage = { isStage: true };
     const desk = {
-      getClientRect: () => ({ x: 120, y: 110, width: 160, height: 80 }),
+      getStage: () => fakeStage,
+      getClientRect: () => ({ x: 360, y: 520, width: 160, height: 80 }),
     };
 
-    // Repeated calls on a Konva.Group (which lacks .batchDraw) must succeed every time
-    expect(() => highlightFocusNode(desk, furnitureGroup)).not.toThrow();
-    expect(() => highlightFocusNode(desk, furnitureGroup)).not.toThrow();
-    expect(furnitureGroup.find('.fp-focus-reticle')).toHaveLength(1);
-    expect(parentLayerDraw).toHaveBeenCalledTimes(2);
-    expect(playedTweens.length).toBeGreaterThanOrEqual(2);
-
-    // Works cleanly on overlayLayer with direct batchDraw() + fades out cleanly
     const overlayDraw = vi.fn();
     const overlayLayer = {
       _children: [],
@@ -119,12 +99,23 @@ describe('focus-highlight dual-ripple geometry & Konva safety', () => {
       batchDraw: overlayDraw,
     };
 
-    expect(() => highlightFocusNode(desk, overlayLayer)).not.toThrow();
-    expect(() => highlightFocusNode(desk, overlayLayer)).not.toThrow();
-    expect(overlayDraw).toHaveBeenCalledTimes(2);
+    const flash = highlightFocusNode(desk, overlayLayer);
+    expect(flash._attrs.x).toBe(354);
+    expect(flash._attrs.y).toBe(514);
+    expect(flash._attrs.width).toBe(172);
+    expect(flash._attrs.height).toBe(92);
+    expect(flash._attrs.opacity).toBe(1);
+    expect(flash._attrs.shadowBlur).toBeUndefined();
+    expect(flash._attrs.perfectDrawEnabled).toBe(false);
+    expect(overlayDraw).toHaveBeenCalledTimes(1);
+    expect(playedTweens).toHaveLength(1);
+    expect(playedTweens[0].opacity).toBe(0);
+
+    // Calling again replaces previous flash cleanly
+    highlightFocusNode(desk, overlayLayer);
     expect(overlayLayer.find('.fp-focus-reticle')).toHaveLength(1);
 
-    expect(() => fadeOutFocusHighlights(overlayLayer)).not.toThrow();
+    fadeOutFocusHighlights(overlayLayer);
     expect(overlayLayer.find('.fp-focus-reticle')).toHaveLength(0);
   });
 });

@@ -135,6 +135,7 @@ export function bindSearch() {
   const btn = document.getElementById('search-btn');
   const results = document.getElementById('search-results');
   let selectedIndex = -1;
+  let lastSearchedQuery = '';
 
   function closeResults() {
     results?.classList.remove('visible');
@@ -151,7 +152,8 @@ export function bindSearch() {
     try {
       const res = await api(`search_asset.php?q=${encodeURIComponent(q)}`);
       const items = res.data || [];
-      selectedIndex = -1;
+      lastSearchedQuery = q;
+      selectedIndex = items.length > 0 ? 0 : -1;
 
       results.innerHTML = renderSearchResultsHtml(items, q);
 
@@ -266,6 +268,10 @@ export function bindSearch() {
       });
 
       results.classList.add('visible');
+      const renderedItems = Array.from(results.querySelectorAll('.fp-search-results__item'));
+      if (renderedItems.length > 0) {
+        updateSelection(renderedItems);
+      }
     } catch (e) {
       console.warn('Search API failed', e);
     }
@@ -274,12 +280,32 @@ export function bindSearch() {
   let searchTimeout;
   input?.addEventListener('input', () => {
     clearTimeout(searchTimeout);
-    searchTimeout = setTimeout(doSearch, 250);
+    searchTimeout = setTimeout(doSearch, 200);
   });
 
-  input?.addEventListener('keydown', (e) => {
+  input?.addEventListener('keydown', async (e) => {
     if (e.key === 'Escape') {
       closeResults();
+      input.blur();
+      return;
+    }
+
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const q = input.value.trim();
+      if (!q) return;
+
+      // If results aren't open yet or input changed before debounce fired, fetch immediately
+      if (!results.classList.contains('visible') || lastSearchedQuery !== q) {
+        clearTimeout(searchTimeout);
+        await doSearch();
+      }
+
+      const items = Array.from(results.querySelectorAll('.fp-search-results__item'));
+      if (items.length === 0) return;
+
+      const idx = selectedIndex >= 0 && selectedIndex < items.length ? selectedIndex : 0;
+      items[idx].click();
       input.blur();
       return;
     }
@@ -297,13 +323,6 @@ export function bindSearch() {
       e.preventDefault();
       selectedIndex = (selectedIndex - 1 + items.length) % items.length;
       updateSelection(items);
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      if (selectedIndex >= 0 && selectedIndex < items.length) {
-        items[selectedIndex].click();
-      } else if (items.length > 0) {
-        items[0].click();
-      }
     }
   });
 
