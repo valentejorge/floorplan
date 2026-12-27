@@ -44,5 +44,9 @@ describe('panels/hosts-panel renderHostDetails', () => {
     expect(link).not.toBeNull();
     expect(link.getAttribute('href')).toContain('systemid=42');
     expect(link.getAttribute('target')).toBeNull();
+    expect(link.classList.contains('fp-btn--primary')).toBe(true);
+    expect(link.classList.contains('fp-btn--sm')).toBe(true);
+    expect(link.textContent).toContain('View in OCS Inventory');
+    expect(link.querySelector('.fp-btn-external-arrow')).not.toBeNull();
   });
 });

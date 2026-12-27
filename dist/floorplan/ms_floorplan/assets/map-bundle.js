@@ -892,7 +892,11 @@ js: import "konva/skia-backend";
       ${s?`
       <div class="fp-props-actions">
         <a href="/ocsreports/index.php?function=computer&head=1&systemid=${encodeURIComponent(s)}" class="fp-btn fp-btn--primary fp-btn--sm fp-full-w">
-          View in OCS Inventory
+          <span>View in OCS Inventory</span>
+          <svg class="fp-btn-external-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="7" y1="17" x2="17" y2="7"></line>
+            <polyline points="7 7 17 7 17 17"></polyline>
+          </svg>
         </a>
       </div>`:``}
     </div>

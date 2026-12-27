@@ -475,6 +475,8 @@
 }
 
 .fp-props-actions {
-  margin-top: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--fp-border);
 }
 

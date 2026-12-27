@@ -367,19 +367,29 @@ body {
   padding: 6px 14px;
   font-size: 12px;
   font-weight: 500;
+  line-height: 1.4;
   border-radius: 4px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
   border: 1px solid transparent;
   font-family: inherit;
 }
 
-.fp-btn:hover {
-  transform: translateY(-1px);
+.fp-btn--sm {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  gap: 5px;
 }
 
-.fp-btn:active {
-  transform: translateY(0);
+.fp-btn-external-arrow {
+  display: inline-flex;
+  flex-shrink: 0;
+  transition: transform 0.16s ease;
+}
+
+.fp-btn:hover .fp-btn-external-arrow {
+  transform: translate(1.5px, -1.5px);
 }
 
 .fp-btn,
@@ -392,16 +402,17 @@ a.fp-btn--primary,
 a.fp-btn--primary:visited,
 a.fp-btn--primary:focus {
   background: var(--fp-primary);
+  border-color: var(--fp-primary);
   color: #ffffff !important;
   text-decoration: none !important;
 }
 
 .fp-btn--primary:hover,
 a.fp-btn--primary:hover {
-  background: var(--fp-primary-hover, #7b1667) !important;
+  background: var(--fp-primary-hover, #751462) !important;
+  border-color: var(--fp-primary-hover, #751462) !important;
   color: #ffffff !important;
   text-decoration: none !important;
-  box-shadow: 0 2px 6px rgba(150, 27, 126, 0.3);
 }
 
 .fp-btn--secondary {
