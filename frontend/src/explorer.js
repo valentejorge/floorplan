@@ -9,6 +9,7 @@ import {
   getLayerFloor,
   getLayerArchitecture,
   getLayerFurniture,
+  getOverlayLayer,
   getTransformer,
 } from './engine.js';
 import { mapStore } from './state/map-store.js';
@@ -71,14 +72,14 @@ export function refreshExplorer() {
 }
 
 function clearViewSelectionRings(animate = false) {
-  const layer = getLayerFurniture();
+  const layer = getOverlayLayer() || getLayerFurniture();
   if (!layer) return;
 
   const rings = layer.find('.view-selection-ring');
   if (!animate) {
     rings.forEach((r) => r.destroy());
     layer.find('.view-selection-ring-fading').forEach((r) => r.destroy());
-    layer.getLayer()?.batchDraw();
+    (layer.getLayer ? layer.getLayer() : layer)?.batchDraw();
     return;
   }
 
@@ -95,7 +96,7 @@ function clearViewSelectionRings(animate = false) {
         easing: Konva.Easings.StrongEaseOut,
         onFinish: () => {
           ring.destroy();
-          layer.getLayer()?.batchDraw();
+          (layer.getLayer ? layer.getLayer() : layer)?.batchDraw();
         },
       }).play();
     } else {
@@ -158,11 +159,12 @@ export function selectNodeById(nodeId) {
         else clearWallVertexHandles();
       });
     } else {
-      // View Mode: never show CAD Transformer handles; show a clean highlight ring instead
+      // View Mode: never show CAD Transformer handles; show a clean highlight ring on overlayLayer
       tr.nodes([]);
       tr.getLayer()?.batchDraw();
 
-      const localRect = node.getClientRect({ skipShadow: true, relativeTo: node.getParent() });
+      const overlay = getOverlayLayer() || node.getParent();
+      const localRect = node.getClientRect({ skipShadow: true, relativeTo: overlay });
       const pad = 5;
       const w = localRect.width + pad * 2;
       const h = localRect.height + pad * 2;
@@ -189,9 +191,9 @@ export function selectNodeById(nodeId) {
         name: 'view-selection-ring',
         listening: false,
       });
-      node.getParent()?.add(ring);
+      overlay?.add(ring);
       ring.moveToBottom();
-      node.getLayer()?.batchDraw();
+      (overlay?.getLayer ? overlay.getLayer() : overlay)?.batchDraw();
 
       // Instant-feel ADSR Attack (55ms StrongEaseOut)
       if (ring.getStage()) {
@@ -237,7 +239,7 @@ export function clearSelection() {
   selectedNodeId = null;
   mapStore.setSelectedNodeId(null);
   clearViewSelectionRings(true);
-  fadeOutFocusHighlights(getLayerFurniture());
+  fadeOutFocusHighlights(getOverlayLayer() || getLayerFurniture());
   import('./tools/wall-handles.js').then(({ clearWallVertexHandles }) => clearWallVertexHandles());
   getTransformer().nodes([]);
   getTransformer().getLayer()?.batchDraw();

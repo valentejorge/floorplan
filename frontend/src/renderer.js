@@ -36,9 +36,16 @@ export function loadMapData(data, isInitial = true) {
   mapStore.setRoom({ room_data: currentRoomData, assets: currentAssets });
   const architecture = data.architecture || data;
 
-  // Clear existing objects
-  import('./engine.js').then(({ globalTransformer }) => {
+  // Clear existing objects & view overlays
+  import('./engine.js').then(({ globalTransformer, getOverlayLayer }) => {
     if (globalTransformer) globalTransformer.nodes([]);
+    const overlay = getOverlayLayer();
+    if (overlay) {
+      overlay
+        .find('.view-selection-ring, .view-selection-ring-fading, .fp-focus-reticle, .fp-focus-reticle-fading')
+        .forEach((n) => n.destroy());
+      overlay.batchDraw();
+    }
   });
   
   zonesLayer.destroyChildren();

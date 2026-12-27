@@ -3,6 +3,17 @@ import Konva from 'konva';
 const BRAND_COLOR = '#961B7E';
 
 /**
+ * Safely draws either a Konva.Layer or a Konva.Group's parent layer.
+ */
+function safeBatchDraw(container) {
+  if (!container) return;
+  const layer = typeof container.getLayer === 'function' ? container.getLayer() : container;
+  if (layer && typeof layer.batchDraw === 'function') {
+    layer.batchDraw();
+  }
+}
+
+/**
  * Computes the uniform outward scale factors for a rounded-rectangle ripple
  * starting at `width x height` and expanding by `expandPx` on every side.
  *
@@ -21,13 +32,13 @@ export function computeRippleScale(width, height, expandPx = 28) {
 }
 
 /**
- * Gently releases any active focus sonar on `layer` with a silky exponential tail.
+ * Gently releases any active focus sonar on `targetContainer` with a silky exponential tail.
  *
- * @param {Konva.Layer|null} layer
+ * @param {Konva.Container|null} targetContainer
  */
-export function fadeOutFocusHighlights(layer) {
-  if (!layer) return;
-  layer.find('.fp-focus-reticle').forEach((node) => {
+export function fadeOutFocusHighlights(targetContainer) {
+  if (!targetContainer || typeof targetContainer.find !== 'function') return;
+  targetContainer.find('.fp-focus-reticle').forEach((node) => {
     node.name('fp-focus-reticle-fading');
     if (node.getStage()) {
       new Konva.Tween({
@@ -37,7 +48,7 @@ export function fadeOutFocusHighlights(layer) {
         easing: Konva.Easings.StrongEaseOut,
         onFinish: () => {
           node.destroy();
-          layer.batchDraw();
+          safeBatchDraw(targetContainer);
         },
       }).play();
     } else {
@@ -47,23 +58,25 @@ export function fadeOutFocusHighlights(layer) {
 }
 
 /**
- * Displays a crisp, fast-attack / silky-release contour ping around `node` on `layer`.
+ * Displays a crisp, fast-attack / silky-release contour ping around `node` on `targetContainer`.
  * Sound-design pluck envelope:
  * - Instant transient attack (45ms) locks the eye on the target
- * - Two tight, silky ripples (0ms & 110ms) with exponential StrongEaseOut decay
+ * - Two tight, silky contour ripples (0ms & 110ms) with exponential StrongEaseOut decay
  * - Smooth natural release tail (520ms) dissolving effortlessly back to the map
  *
+ * Works safely whether `targetContainer` is a Konva.Layer (overlayLayer) or a Konva.Group.
+ *
  * @param {Konva.Node} node
- * @param {Konva.Layer} layer
+ * @param {Konva.Container} targetContainer
  * @returns {Konva.Group|null}
  */
-export function highlightFocusNode(node, layer) {
-  if (!node || !layer) return null;
+export function highlightFocusNode(node, targetContainer) {
+  if (!node || !targetContainer) return null;
 
-  layer.find('.fp-focus-reticle').forEach((existing) => existing.destroy());
-  layer.find('.fp-focus-reticle-fading').forEach((existing) => existing.destroy());
+  targetContainer.find('.fp-focus-reticle').forEach((existing) => existing.destroy());
+  targetContainer.find('.fp-focus-reticle-fading').forEach((existing) => existing.destroy());
 
-  const rect = node.getClientRect({ skipShadow: true, relativeTo: layer });
+  const rect = node.getClientRect({ skipShadow: true, relativeTo: targetContainer });
   const pad = 5;
   const w = Math.max(36, rect.width + pad * 2);
   const h = Math.max(36, rect.height + pad * 2);
@@ -96,27 +109,29 @@ export function highlightFocusNode(node, layer) {
   });
   container.add(coreGlow);
 
-  layer.add(container);
-  layer.batchDraw();
+  targetContainer.add(container);
+  safeBatchDraw(targetContainer);
 
   // Ultra-fast Attack (45ms) -> immediate silky exponential Release (520ms)
-  new Konva.Tween({
-    node: coreGlow,
-    duration: 0.045,
-    opacity: 0.92,
-    easing: Konva.Easings.StrongEaseOut,
-    onFinish: () => {
-      setTimeout(() => {
-        if (!container.getStage() || container.name() !== 'fp-focus-reticle') return;
-        new Konva.Tween({
-          node: coreGlow,
-          duration: 0.52,
-          opacity: 0,
-          easing: Konva.Easings.StrongEaseOut,
-        }).play();
-      }, 130);
-    },
-  }).play();
+  if (container.getStage()) {
+    new Konva.Tween({
+      node: coreGlow,
+      duration: 0.045,
+      opacity: 0.92,
+      easing: Konva.Easings.StrongEaseOut,
+      onFinish: () => {
+        setTimeout(() => {
+          if (!container.getStage() || container.name() !== 'fp-focus-reticle') return;
+          new Konva.Tween({
+            node: coreGlow,
+            duration: 0.52,
+            opacity: 0,
+            easing: Konva.Easings.StrongEaseOut,
+          }).play();
+        }, 130);
+      },
+    }).play();
+  }
 
   // Tight, snappy dual ripple with clean exponential decay
   const waves = [
@@ -150,7 +165,7 @@ export function highlightFocusNode(node, layer) {
       });
       waveGroup.add(ripple);
       container.add(waveGroup);
-      layer.batchDraw();
+      safeBatchDraw(targetContainer);
 
       const target = computeRippleScale(w, h, wave.expandPx);
       new Konva.Tween({
@@ -165,7 +180,7 @@ export function highlightFocusNode(node, layer) {
           completed += 1;
           if (completed >= waves.length && container.getStage()) {
             container.destroy();
-            layer.batchDraw();
+            safeBatchDraw(targetContainer);
           }
         },
       }).play();

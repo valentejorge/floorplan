@@ -26,7 +26,7 @@ export function syncAdaptiveLabels(scaleOverride) {
   const hideExtreme = scale < 0.22;
 
   furnitureLayer.getChildren().forEach((group) => {
-    const labelGroup = group.findOne('.asset-label-group');
+    const labelGroup = typeof group.findOne === 'function' ? group.findOne('.asset-label-group') : null;
     if (labelGroup) {
       labelGroup.visible(!hideExtreme);
       labelGroup.scale({ x: labelScale, y: labelScale });

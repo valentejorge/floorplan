@@ -1,7 +1,7 @@
 /**
  * panels/hosts-panel.js — View-mode IT Hosts list and host details inspector.
  */
-import { getLayerFurniture, getTransformer } from '../engine.js';
+import { getLayerFurniture, getOverlayLayer, getTransformer } from '../engine.js';
 import { escapeHtml } from '../utils/dom.js';
 import { computeInventoryHealth } from '../utils/inventory-health.js';
 import { highlightFocusNode } from '../utils/focus-highlight.js';
@@ -135,7 +135,7 @@ export function renderHostsList(body, { selectedNodeId, onSelectNode }) {
         tr.getLayer().batchDraw();
       }
       onSelectNode(parentGroup.id());
-      highlightFocusNode(parentGroup, furnitureLayer);
+      highlightFocusNode(parentGroup, getOverlayLayer() || furnitureLayer);
     });
 
     list.appendChild(item);
