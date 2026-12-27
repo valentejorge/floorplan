@@ -64,27 +64,27 @@
 ```mermaid
 flowchart LR
   subgraph Frontend["Frontend (Vanilla ES Modules + Vite + Konva.js)"]
-    UI["template.js + Modular Panels<br/>(Hosts, Layers, Inspector, Diff)"]
-    Store["map-store.js + event-bus.js<br/>(Centralized State, Zero Globals)"]
-    Canvas["engine.js (1 px = 1 cm)<br/>background · grid · arch+baked shadows · content · overlay"]
-    Catalog["device-catalog.js + skins.js<br/>(Declarative SVG Registry)"]
+    UI["template.js & Modular Panels (Hosts, Layers, Inspector, Diff)"]
+    Store["map-store.js & event-bus.js (Centralized State)"]
+    Canvas["engine.js (1 px = 1 cm, 5 Layers + Baked Shadows)"]
+    Catalog["device-catalog.js & skins.js (Declarative SVG Registry)"]
     UI <--> Store
     Store <--> Canvas
     Catalog --> Canvas
   end
 
   subgraph Backend["OCS Plugin Backend (PHP 8 + PDO)"]
-    Guard["AuthGuard.php + bootstrap_ajax.php<br/>(OCS Session, HTTP Verb & Payload Validation)"]
-    Engine["MapEngine.php<br/>(Transactions, Diff Deduplication, OCS Hydration)"]
+    Guard["AuthGuard.php & bootstrap_ajax.php (Session + Validation)"]
+    Engine["MapEngine.php (Transactions, Smart Diff, OCS Hydration)"]
     Guard --> Engine
   end
 
   subgraph DB["MySQL 8 / MariaDB"]
-    PluginTables["plugin_floorplan_*<br/>(locations, rooms_data, assets, revisions)"]
-    OcsTables["OCS Native Tables<br/>(hardware, networks, accountinfo)"]
+    PluginTables["plugin_floorplan_* (locations, rooms_data, assets, revisions)"]
+    OcsTables["OCS Native Tables (hardware, networks, accountinfo)"]
   end
 
-  Frontend <-->|"JSON AJAX (ms_floorplan/ajax/*.php)"| Guard
+  Frontend <-->|"JSON AJAX"| Guard
   Engine <--> PluginTables
   Engine -->|"Read-Only Live Join"| OcsTables
 ```
@@ -160,13 +160,19 @@ make check          # Full quality gate: lint + test-backend + test-frontend + b
 
 > **Database Safety:** `make test-backend` executes exclusively against the isolated `ocsweb_test` database and explicitly aborts if pointed at a live `ocsweb` database.
 
-### Realistic Demo Office Seeder (Dev Environment)
+### Local Docker Environment & Realistic Demo Seeder
 
-Populate a local development OCS database with 59 realistic OCS hosts and calibrated `1 px = 1 cm` rooms across 3 buildings (idempotent, preserves **Room #4 `IT Service Desk`**):
+For a complete turnkey local OCS Inventory 2.12+ development environment (Nginx proxy, OCS server with live `dist/floorplan/` bind mount, MySQL 8 `ocsweb` + isolated `ocsweb_test`), use the companion stack:
+
+- **[valentejorge/ocsinventory-docker-dev](https://github.com/valentejorge/ocsinventory-docker-dev)**
+
+To populate the development OCS database with 59 realistic mock OCS hosts (with subtle tech/sitcom easter-egg usernames) and calibrated `1 px = 1 cm` rooms across 3 buildings (idempotent, preserves **Room #4 `IT Service Desk`**):
 
 ```bash
 php -d extension=pdo_mysql scripts/seed-realistic-office.php
 ```
+
+If you are targeting a non-bind-mounted `ocsinventory-server` container, you can also deploy directly using [`deploy-local.sh`](deploy-local.sh).
 
 ### Standalone Frontend Dev Server
 
@@ -196,4 +202,8 @@ Workstation devices and chairs are driven by a single declarative registry in [`
 
 ## License
 
-Released under the [GNU General Public License v2.0](LICENSE).
+Copyright (c) 2026 Jorge Valente Jr.
+
+Released under the **[GNU General Public License v2.0](LICENSE)** (`GPL-2.0-only`), aligned with OCS Inventory NG and [`dist/floorplan/infos.json`](dist/floorplan/infos.json).
+
+> **Commercial / Proprietary Licensing:** If your organization wishes to embed or distribute Floorplan inside a closed-source or white-label commercial product outside the terms of GPLv2, please contact the author regarding a commercial license.

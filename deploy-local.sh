@@ -1,15 +1,18 @@
 #!/bin/bash
 set -e
 
-echo "🔨 Building frontend..."
-cd frontend
-npm run build
-cd ..
+# Local development helper for the companion OCS Inventory Docker stack:
+#   https://github.com/valentejorge/ocsinventory-docker-dev
+#
+# Note: When running the companion Docker stack with the default bind mount,
+# `make build` updates `dist/floorplan/ms_floorplan/assets/` live inside the
+# container automatically. Use this script when deploying into a non-mounted
+# `ocsinventory-server` container instance.
 
-echo "🚀 Deploying to Docker container 'ocsinventory-server'..."
-# The build output is in frontend/dist/floorplan/
-# We need to copy the contents of this folder to /usr/share/ocsinventory-reports/ocsreports/extensions/floorplan/
+echo "Building frontend production bundle..."
+npm --prefix frontend run build
 
+echo "Deploying dist/floorplan/ to Docker container 'ocsinventory-server'..."
 tar -cf - -C dist/floorplan . | docker exec -i ocsinventory-server tar -xf - -C /usr/share/ocsinventory-reports/ocsreports/extensions/floorplan/
 
-echo "✅ Deployment complete. You can now refresh OCS Inventory in your browser."
+echo "Deployment complete. Refresh OCS Inventory in your browser."
