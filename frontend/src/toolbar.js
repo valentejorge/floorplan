@@ -13,6 +13,9 @@ import { startCatalogDrag, clearCatalogDrag } from './tools/drag-preview.js';
 import { dismissEditInspector } from './panels/properties-panel.js';
 
 let activeEditTab = 'build';
+let selectedWallType = 'exterior';
+let selectedFloorColor = '#9ab8a0';
+let selectedOpeningType = null;
 
 /**
  * Switches the active Canva-style right-dock tab while in Edit Mode.
@@ -70,12 +73,32 @@ export function bindToolbar() {
   const buildHint = document.getElementById('build-active-hint');
   const buildHintText = document.getElementById('build-active-hint-text');
 
+  const syncBuildOptionHighlights = (tool) => {
+    document.querySelectorAll('.fp-wall-option').forEach((opt) => {
+      opt.classList.toggle('active', tool === 'wall' && opt.dataset.type === selectedWallType);
+    });
+    document.querySelectorAll('.fp-floor-option').forEach((opt) => {
+      opt.classList.toggle('active', tool === 'floor' && opt.dataset.color === selectedFloorColor);
+    });
+    document.querySelectorAll('.fp-opening-option').forEach((opt) => {
+      opt.classList.toggle(
+        'active',
+        tool === 'furniture' && Boolean(selectedOpeningType) && opt.dataset.opening === selectedOpeningType
+      );
+    });
+  };
+
   const syncCursorAndHint = (tool) => {
     cursorButtons.forEach((b) => {
       const active = b.dataset.tool === tool;
       b.classList.toggle('active', active);
       b.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+
+    if (tool !== 'furniture') {
+      selectedOpeningType = null;
+    }
+    syncBuildOptionHighlights(tool);
 
     const isEditing = Boolean(document.getElementById('main-layout')?.classList.contains('is-editing'));
     if (!isEditing) return;
@@ -181,23 +204,33 @@ export function bindToolbar() {
     refreshExplorer();
   });
 
-  // Clicking any Floor style in Build tab immediately activates Floor drawing
+  // Clicking any Floor style in Build tab activates Floor drawing (clicking active again returns to Select)
   document.querySelectorAll('.fp-floor-option').forEach((s) => {
     s.addEventListener('click', () => {
-      document.querySelectorAll('.fp-floor-option').forEach((x) => x.classList.remove('active'));
-      s.classList.add('active');
-      setFloorColor(s.dataset.color);
+      const color = s.dataset.color;
+      if (mapStore.getActiveTool() === 'floor' && selectedFloorColor === color) {
+        setActiveTool('select');
+        syncCursorAndHint('select');
+        return;
+      }
+      selectedFloorColor = color;
+      setFloorColor(color);
       setActiveTool('floor');
       syncCursorAndHint('floor');
     });
   });
 
-  // Clicking any Wall style in Build tab immediately activates Wall drawing
+  // Clicking any Wall style in Build tab activates Wall drawing (clicking active again returns to Select)
   document.querySelectorAll('.fp-wall-option').forEach((opt) => {
     opt.addEventListener('click', () => {
-      document.querySelectorAll('.fp-wall-option').forEach((x) => x.classList.remove('active'));
-      opt.classList.add('active');
-      setWallType(opt.dataset.type);
+      const wallType = opt.dataset.type;
+      if (mapStore.getActiveTool() === 'wall' && selectedWallType === wallType) {
+        setActiveTool('select');
+        syncCursorAndHint('select');
+        return;
+      }
+      selectedWallType = wallType;
+      setWallType(wallType);
       setActiveTool('wall');
       syncCursorAndHint('wall');
     });
@@ -215,10 +248,16 @@ export function bindToolbar() {
       clearCatalogDrag();
     });
     opt.addEventListener('click', () => {
-      document.querySelectorAll('.fp-opening-option').forEach((x) => x.classList.remove('active'));
-      opt.classList.add('active');
+      if (mapStore.getActiveTool() === 'furniture' && selectedOpeningType === type) {
+        selectedOpeningType = null;
+        setActiveTool('select');
+        syncCursorAndHint('select');
+        return;
+      }
+      selectedOpeningType = type;
       setActiveFurnitureType(type);
       setActiveTool('furniture');
+      syncCursorAndHint('furniture');
       notify(`Click near any wall (or drag) to snap a ${type}.`, 'info');
     });
   });

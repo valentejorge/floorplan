@@ -90,27 +90,27 @@ export function loadMapData(data, isInitial = true) {
       let strokeWidth = 10;
       let opacity = 1;
       let dash = [];
-      let shadowColor = 'rgba(15, 23, 42, 0.22)';
-      let shadowBlur = 10;
-      let shadowOffsetX = 2;
-      let shadowOffsetY = 3;
+      let shadowColor = 'rgba(15, 23, 42, 0.30)';
+      let shadowBlur = 16;
+      let shadowOffsetX = 5;
+      let shadowOffsetY = 7;
 
       if (wall.wallType === 'interior') {
         strokeColor = '#64748b';
         strokeWidth = 5;
-        shadowBlur = 6;
-        shadowOffsetX = 1.5;
-        shadowOffsetY = 2;
-        shadowColor = 'rgba(15, 23, 42, 0.14)';
+        shadowBlur = 10;
+        shadowOffsetX = 3;
+        shadowOffsetY = 4;
+        shadowColor = 'rgba(15, 23, 42, 0.20)';
       } else if (wall.wallType === 'glass') {
         strokeColor = 'rgba(56, 189, 248, 0.95)';
         strokeWidth = 4;
         dash = [10, 6];
         opacity = 0.85;
-        shadowColor = 'rgba(56, 189, 248, 0.25)';
-        shadowBlur = 5;
-        shadowOffsetX = 1;
-        shadowOffsetY = 2;
+        shadowColor = 'rgba(56, 189, 248, 0.35)';
+        shadowBlur = 8;
+        shadowOffsetX = 2;
+        shadowOffsetY = 3;
       }
 
       const line = new Konva.Line({
@@ -251,7 +251,7 @@ export function renderAssetContent(group, asset, skinManager) {
       const imgData = skinManager.getImage(asset.layout.chair);
       if (imgData) {
         const chairType = asset.layout.chair;
-        const chairHeight = ASSET_HEIGHT_CM[chairType] ?? 50;
+        const chairHeight = ASSET_HEIGHT_CM[chairType] ?? 85;
         const chairNode = new Konva.Image({
           image: imgData.image,
           width: imgData.width,

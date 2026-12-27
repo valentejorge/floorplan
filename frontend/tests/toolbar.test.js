@@ -35,23 +35,37 @@ describe('Canva-style Edit Mode 4-tab studio dock & bottom pill', () => {
     expect(assetsPanel.style.display).toBe('none');
   });
 
-  it('activates Wall/Floor drawing directly when clicking a Build style and stops via Done button', () => {
+  it('activates Wall/Floor/Opening styles only when their tool is active and clears active highlights in Select mode', () => {
     const wallBtn = document.querySelector('#wall-type-picker .fp-wall-option[data-type="glass"]');
+    const floorBtn = document.querySelector('#floor-color-picker .fp-floor-option[data-color="#8fa8c8"]');
+    const doorBtn = document.querySelector('#opening-picker .fp-opening-option[data-opening="door"]');
     const hint = document.getElementById('build-active-hint');
     const stopBtn = document.getElementById('btn-stop-draw');
 
+    // Entering Edit Mode defaults to Select tool: NO Build option should look falsely selected
+    expect(mapStore.getActiveTool()).toBe('select');
+    expect(document.querySelectorAll('.fp-wall-option.active, .fp-floor-option.active, .fp-opening-option.active').length).toBe(0);
+
     wallBtn.click();
     expect(mapStore.getActiveTool()).toBe('wall');
+    expect(wallBtn.classList.contains('active')).toBe(true);
     expect(hint.style.display).toBe('flex');
     expect(hint.textContent).toContain('Drawing Wall');
 
-    const floorBtn = document.querySelector('#floor-color-picker .fp-floor-option[data-color="#8fa8c8"]');
     floorBtn.click();
     expect(mapStore.getActiveTool()).toBe('floor');
+    expect(wallBtn.classList.contains('active')).toBe(false);
+    expect(floorBtn.classList.contains('active')).toBe(true);
     expect(hint.textContent).toContain('Drawing Floor Zone');
+
+    doorBtn.click();
+    expect(mapStore.getActiveTool()).toBe('furniture');
+    expect(floorBtn.classList.contains('active')).toBe(false);
+    expect(doorBtn.classList.contains('active')).toBe(true);
 
     stopBtn.click();
     expect(mapStore.getActiveTool()).toBe('select');
+    expect(document.querySelectorAll('.fp-wall-option.active, .fp-floor-option.active, .fp-opening-option.active').length).toBe(0);
     expect(hint.style.display).toBe('none');
   });
 });

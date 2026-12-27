@@ -30,11 +30,11 @@ export const ASSET_HEIGHT_CM = {
   office_partition_160:   160,
   tv_wall:                10,   // flat on wall
   whiteboard:             10,   // flat on wall
-  // Chairs (effective seat-contact height so chairs sit firmly grounded on floor)
-  office_chair:           50,
-  executive_chair:        55,
-  meeting_chairs_4:       50,
-  meeting_chairs_6:       50,
+  // Chairs (plush floor elevation beneath desk)
+  office_chair:           85,
+  executive_chair:        95,
+  meeting_chairs_4:       85,
+  meeting_chairs_6:       85,
   // IT Devices
   desktop_single:         45,
   desktop_dual:           45,
@@ -74,12 +74,9 @@ export function computeLocalShadowOffset(wx, wy, worldRotationDeg = 0) {
 }
 
 /**
- * Returns grounded architectural ambient-occlusion + subtle overhead directional
- * shadow props proportional to the asset's real height.
- *
- * Kept intentionally tight (1.2–5.8px offset, 3.5–11px blur, 9–19% opacity) so
- * furniture feels physically planted on the floor without hovering or bleeding
- * past 10px exterior walls.
+ * Returns lush, sculptural overhead architectural drop shadows proportional to
+ * the asset's real height, counter-rotated so every object shares one global
+ * light direction while keeping tall items (racks, plants) bounded within walls.
  *
  * @param {number} heightCm - Real-world height in centimetres
  * @param {number} [worldRotationDeg=0] - Cumulative world rotation in degrees
@@ -87,36 +84,36 @@ export function computeLocalShadowOffset(wx, wy, worldRotationDeg = 0) {
  */
 export function getShadowProps(heightCm, worldRotationDeg = 0) {
   const t = Math.min(Math.max(heightCm, 0), 200) / 200;
-  const wx = 1.2 + t * 3.2; // 1.2px (flat) → 4.4px (tall rack)
-  const wy = 1.8 + t * 4.0; // 1.8px (flat) → 5.8px (tall rack)
+  const wx = 4.0 + t * 6.0;  // 4px (flat) → 10px (tall rack, stays within 10px wall)
+  const wy = 5.5 + t * 8.5;  // 5.5px (flat) → 14px (tall rack)
   const offset = computeLocalShadowOffset(wx, wy, worldRotationDeg);
 
   return {
     shadowColor:   'rgba(15, 23, 42, 1)',
-    shadowBlur:    Number((3.5 + t * 7.5).toFixed(2)),   // 3.5px → 11px
+    shadowBlur:    Number((10 + t * 14).toFixed(2)),      // 10px → 24px velvety depth
     shadowOffsetX: offset.x,
     shadowOffsetY: offset.y,
-    shadowOpacity: Number((0.09 + t * 0.1).toFixed(3)),  // 9% → 19%
+    shadowOpacity: Number((0.18 + t * 0.16).toFixed(3)),  // 18% → 34% visual punch
     shadowEnabled: true,
   };
 }
 
 /**
- * Tight tabletop contact shadow for IT devices resting flush on a desk surface
- * (monitors, laptops, keyboards, conference phones). Prevents the "floating" look.
+ * Crisp elevated contact shadow for IT devices resting on a desk surface
+ * (monitors, laptops, keyboards, conference phones).
  *
  * @param {number} [worldRotationDeg=0] - Cumulative world rotation in degrees
  * @returns {Object} Konva shadow props
  */
 export function getSurfaceShadowProps(worldRotationDeg = 0) {
-  const offset = computeLocalShadowOffset(0.8, 1.4, worldRotationDeg);
+  const offset = computeLocalShadowOffset(2.5, 4.0, worldRotationDeg);
 
   return {
     shadowColor:   'rgba(15, 23, 42, 1)',
-    shadowBlur:    3,
+    shadowBlur:    7,
     shadowOffsetX: offset.x,
     shadowOffsetY: offset.y,
-    shadowOpacity: 0.14,
+    shadowOpacity: 0.22,
     shadowEnabled: true,
   };
 }

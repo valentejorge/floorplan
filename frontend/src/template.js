@@ -326,7 +326,7 @@ export const APP_SHELL_HTML = `
               <span class="fp-build-section__kbd">W</span>
             </div>
             <div id="wall-type-picker" class="fp-build-list">
-              <button type="button" class="fp-wall-option active" data-type="exterior">
+              <button type="button" class="fp-wall-option" data-type="exterior">
                 <div class="fp-wall-preview fp-wall-preview--exterior"></div>
                 <span class="fp-picker-label">Exterior Wall</span>
               </button>
@@ -347,7 +347,7 @@ export const APP_SHELL_HTML = `
               <span class="fp-build-section__kbd">F</span>
             </div>
             <div id="floor-color-picker" class="fp-floor-grid">
-              <button type="button" class="fp-floor-option active" data-color="#9ab8a0">
+              <button type="button" class="fp-floor-option" data-color="#9ab8a0">
                 <div class="fp-floor-swatch" style="background:#9ab8a0;"></div>
                 <span class="fp-picker-label">Carpet Green</span>
               </button>
