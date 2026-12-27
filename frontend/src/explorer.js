@@ -82,17 +82,17 @@ function clearViewSelectionRings(animate = false) {
     return;
   }
 
-  // Smooth musical Release (~420ms EaseOut) instead of hard snap-off
+  // Silky exponential Release (280ms StrongEaseOut)
   rings.forEach((ring) => {
     ring.name('view-selection-ring-fading');
     if (ring.getStage()) {
       new Konva.Tween({
         node: ring,
-        duration: 0.42,
+        duration: 0.28,
         opacity: 0,
-        scaleX: 1.03,
-        scaleY: 1.03,
-        easing: Konva.Easings.EaseOut,
+        scaleX: 1.02,
+        scaleY: 1.02,
+        easing: Konva.Easings.StrongEaseOut,
         onFinish: () => {
           ring.destroy();
           layer.getLayer()?.batchDraw();
@@ -193,11 +193,11 @@ export function selectNodeById(nodeId) {
       ring.moveToBottom();
       node.getLayer()?.batchDraw();
 
-      // Snappy ADSR Attack (110ms StrongEaseOut)
+      // Instant-feel ADSR Attack (55ms StrongEaseOut)
       if (ring.getStage()) {
         new Konva.Tween({
           node: ring,
-          duration: 0.11,
+          duration: 0.055,
           opacity: 1,
           scaleX: 1,
           scaleY: 1,

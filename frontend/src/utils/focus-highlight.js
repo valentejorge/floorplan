@@ -21,7 +21,7 @@ export function computeRippleScale(width, height, expandPx = 28) {
 }
 
 /**
- * Gently releases any active focus sonar on `layer` (smooth ADSR release).
+ * Gently releases any active focus sonar on `layer` with a silky exponential tail.
  *
  * @param {Konva.Layer|null} layer
  */
@@ -32,9 +32,9 @@ export function fadeOutFocusHighlights(layer) {
     if (node.getStage()) {
       new Konva.Tween({
         node,
-        duration: 0.3,
+        duration: 0.24,
         opacity: 0,
-        easing: Konva.Easings.EaseOut,
+        easing: Konva.Easings.StrongEaseOut,
         onFinish: () => {
           node.destroy();
           layer.batchDraw();
@@ -47,11 +47,11 @@ export function fadeOutFocusHighlights(layer) {
 }
 
 /**
- * Displays a refined multi-wave contour sonar ping around `node` on `layer`.
- * Shaped with a sound-design ADSR envelope:
- * - Fast Attack (~85ms StrongEaseOut) locks attention onto the exact desk/rack
- * - Calm Sustain while 3 staggered contour ripples radiate smoothly outward
- * - Musical Release (~800ms EaseOut) dissolves cleanly back to the floorplan
+ * Displays a crisp, fast-attack / silky-release contour ping around `node` on `layer`.
+ * Sound-design pluck envelope:
+ * - Instant transient attack (45ms) locks the eye on the target
+ * - Two tight, silky ripples (0ms & 110ms) with exponential StrongEaseOut decay
+ * - Smooth natural release tail (520ms) dissolving effortlessly back to the map
  *
  * @param {Konva.Node} node
  * @param {Konva.Layer} layer
@@ -60,17 +60,16 @@ export function fadeOutFocusHighlights(layer) {
 export function highlightFocusNode(node, layer) {
   if (!node || !layer) return null;
 
-  // Clear any prior ping so rapid clicks stay clean
   layer.find('.fp-focus-reticle').forEach((existing) => existing.destroy());
   layer.find('.fp-focus-reticle-fading').forEach((existing) => existing.destroy());
 
   const rect = node.getClientRect({ skipShadow: true, relativeTo: layer });
-  const pad = 6;
+  const pad = 5;
   const w = Math.max(36, rect.width + pad * 2);
   const h = Math.max(36, rect.height + pad * 2);
   const cx = rect.x + rect.width / 2;
   const cy = rect.y + rect.height / 2;
-  const baseRadius = Math.min(14, Math.min(w, h) * 0.24);
+  const baseRadius = Math.min(13, Math.min(w, h) * 0.24);
 
   const container = new Konva.Group({
     x: cx,
@@ -79,19 +78,19 @@ export function highlightFocusNode(node, layer) {
     listening: false,
   });
 
-  // Soft target glow with fast Attack (85ms) and long smooth Release (800ms)
+  // Crisp transient glow right on the asset contour
   const coreGlow = new Konva.Rect({
     x: -w / 2,
     y: -h / 2,
     width: w,
     height: h,
     cornerRadius: baseRadius,
-    fill: 'rgba(150, 27, 126, 0.18)',
+    fill: 'rgba(150, 27, 126, 0.16)',
     stroke: BRAND_COLOR,
-    strokeWidth: 2.2,
+    strokeWidth: 2,
     shadowColor: BRAND_COLOR,
-    shadowBlur: 14,
-    shadowOpacity: 0.35,
+    shadowBlur: 12,
+    shadowOpacity: 0.32,
     opacity: 0,
     listening: false,
   });
@@ -100,30 +99,29 @@ export function highlightFocusNode(node, layer) {
   layer.add(container);
   layer.batchDraw();
 
-  // Attack phase (fast 85ms)
+  // Ultra-fast Attack (45ms) -> immediate silky exponential Release (520ms)
   new Konva.Tween({
     node: coreGlow,
-    duration: 0.085,
-    opacity: 0.95,
+    duration: 0.045,
+    opacity: 0.92,
     easing: Konva.Easings.StrongEaseOut,
+    onFinish: () => {
+      setTimeout(() => {
+        if (!container.getStage() || container.name() !== 'fp-focus-reticle') return;
+        new Konva.Tween({
+          node: coreGlow,
+          duration: 0.52,
+          opacity: 0,
+          easing: Konva.Easings.StrongEaseOut,
+        }).play();
+      }, 130);
+    },
   }).play();
 
-  // Release phase (slow smooth 800ms tail after waves pass)
-  setTimeout(() => {
-    if (!container.getStage() || container.name() !== 'fp-focus-reticle') return;
-    new Konva.Tween({
-      node: coreGlow,
-      duration: 0.8,
-      opacity: 0,
-      easing: Konva.Easings.EaseOut,
-    }).play();
-  }, 950);
-
-  // Three staggered contour sonar waves readable at full-room Fit view
+  // Tight, snappy dual ripple with clean exponential decay
   const waves = [
-    { delay: 0,   expandPx: 34, duration: 0.95, fillOpacity: 0.16, strokeWidth: 2.4 },
-    { delay: 250, expandPx: 44, duration: 1.05, fillOpacity: 0.10, strokeWidth: 2.0 },
-    { delay: 500, expandPx: 54, duration: 1.15, fillOpacity: 0.05, strokeWidth: 1.5 },
+    { delay: 0,   expandPx: 30, duration: 0.48, fillOpacity: 0.14, strokeWidth: 2.0 },
+    { delay: 110, expandPx: 44, duration: 0.58, fillOpacity: 0.06, strokeWidth: 1.3 },
   ];
 
   let completed = 0;
@@ -147,7 +145,7 @@ export function highlightFocusNode(node, layer) {
         y: 0,
         scaleX: 1,
         scaleY: 1,
-        opacity: 0.92,
+        opacity: 0.9,
         listening: false,
       });
       waveGroup.add(ripple);

@@ -239,7 +239,7 @@ export function bindSearch() {
                           }
                         }
                       );
-                    }, 300);
+                    }, 90);
                   });
                 }
               })
