@@ -28,7 +28,7 @@ describe('api helpers', () => {
               type: 'floor',
               name: 'Floor 1',
               children: [
-                { id: 3, type: 'room', name: 'Lobby', thumbnail: 'data:image/png;base64,abc' },
+                { id: 3, type: 'room', name: 'Lobby', asset_count: 5, thumbnail: 'data:image/png;base64,abc' },
               ],
             },
           ],
@@ -42,6 +42,7 @@ describe('api helpers', () => {
     expect(adapted.data.buildings[0].floors[0].rooms[0]).toMatchObject({
       id: 3,
       name: 'Lobby',
+      assetCount: 5,
       thumbnail: 'data:image/png;base64,abc',
     });
   });

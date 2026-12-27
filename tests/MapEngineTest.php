@@ -440,7 +440,16 @@ class MapEngineTest extends TestCase
     {
         $bId = $this->engine->createLocation(null, 'building', 'HQ');
         $fId = $this->engine->createLocation($bId, 'floor', 'Floor 1');
-        $this->engine->createLocation($fId, 'room', 'Server Room');
+        $rId = $this->engine->createLocation($fId, 'room', 'Server Room');
+        $rEmptyId = $this->engine->createLocation($fId, 'room', 'Empty Room');
+
+        $this->engine->saveRoom($rId, 1200, 800, [
+            'architecture' => ['walls' => []],
+            'assets' => [
+                ['hardware_id' => 1, 'pos_x' => 100, 'pos_y' => 100, 'rotation' => 0],
+                ['hardware_id' => 2, 'pos_x' => 220, 'pos_y' => 100, 'rotation' => 0],
+            ],
+        ], 'admin');
 
         $tree = $this->engine->getMapTree();
         $this->assertArrayHasKey('locations', $tree);
@@ -453,11 +462,17 @@ class MapEngineTest extends TestCase
 
         $floor = $building['children'][0];
         $this->assertSame('floor', $floor['type']);
-        $this->assertCount(1, $floor['children']);
+        $this->assertCount(2, $floor['children']);
 
-        $room = $floor['children'][0];
-        $this->assertSame('room', $room['type']);
-        $this->assertSame('Server Room', $room['name']);
+        $byId = [];
+        foreach ($floor['children'] as $child) {
+            $byId[(int) $child['id']] = $child;
+        }
+
+        $this->assertSame('room', $byId[$rId]['type']);
+        $this->assertSame('Server Room', $byId[$rId]['name']);
+        $this->assertSame(2, $byId[$rId]['asset_count']);
+        $this->assertSame(0, $byId[$rEmptyId]['asset_count']);
     }
 
     public function testMoveRenameAndReorderLocation(): void

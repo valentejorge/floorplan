@@ -64,7 +64,12 @@ export function adaptResponse(endpoint, json) {
           if (fLoc.type === 'floor') {
             const f = { id: fLoc.id, name: fLoc.name, rooms: [] };
             (fLoc.children || []).forEach((rLoc) => {
-              f.rooms.push({ id: rLoc.id, name: rLoc.name, assetCount: 0, thumbnail: rLoc.thumbnail });
+              f.rooms.push({
+                id: rLoc.id,
+                name: rLoc.name,
+                assetCount: Number(rLoc.asset_count ?? rLoc.assetCount ?? 0) || 0,
+                thumbnail: rLoc.thumbnail,
+              });
             });
             b.floors.push(f);
           }

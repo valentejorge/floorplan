@@ -49,9 +49,15 @@ class MapEngine
     public function getMapTree(): array
     {
         $stmt = $this->pdo->query('
-            SELECT l.id, l.parent_id, l.type, l.name, l.sequence, d.thumbnail
+            SELECT l.id, l.parent_id, l.type, l.name, l.sequence, d.thumbnail,
+                   COALESCE(ac.asset_count, 0) AS asset_count
             FROM plugin_floorplan_locations l
             LEFT JOIN plugin_floorplan_rooms_data d ON l.id = d.room_id
+            LEFT JOIN (
+                SELECT room_id, COUNT(DISTINCT hardware_id) AS asset_count
+                FROM plugin_floorplan_assets
+                GROUP BY room_id
+            ) ac ON l.id = ac.room_id
             ORDER BY l.sequence ASC, l.name ASC
         ');
         $locations = $stmt->fetchAll();
@@ -59,6 +65,7 @@ class MapEngine
         $tree = [];
         $lookup = [];
         foreach ($locations as $loc) {
+            $loc['asset_count'] = (int) ($loc['asset_count'] ?? 0);
             $loc['children'] = [];
             $lookup[$loc['id']] = $loc;
         }

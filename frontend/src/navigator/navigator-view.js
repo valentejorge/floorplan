@@ -234,6 +234,7 @@ export function renderGridView(grid, building, floor, {
     .map((r, idx) => {
       const showRUp = rTotal > 1 && idx > 0;
       const showRDown = rTotal > 1 && idx < rTotal - 1;
+      const assetCount = Number(r.assetCount) || 0;
       return `
       <div class="fp-room-card" data-bname="${escapeHtml(building.name)}" data-fname="${escapeHtml(floor.name)}" data-rname="${escapeHtml(r.name)}" data-room-id="${escapeHtml(r.id)}">
         <div class="fp-room-thumb" style="background:${r.thumbnail ? '#f4f5f7' : r.color}; border-bottom: 1px solid var(--fp-border);">
@@ -254,7 +255,7 @@ export function renderGridView(grid, building, floor, {
           <div class="fp-room-name fp-item-title" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</div>
           <div class="fp-room-meta">
             <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor"><rect x="3" y="2" width="14" height="16" rx="2"/></svg>
-            ${Number(r.assetCount) || 0} assets
+            ${assetCount} ${assetCount === 1 ? 'asset' : 'assets'}
           </div>
         </div>
       </div>`;

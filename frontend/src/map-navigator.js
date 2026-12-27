@@ -99,17 +99,25 @@ export async function openMapNavigator(preselect = '') {
   modal.classList.add('visible');
   if (sidebarSearch) sidebarSearch.value = '';
 
-  if (!currentMapTree) {
-    try {
-      const json = await api('get_map_tree.php');
-      setMapTree(json.data);
-      renderNavigatorSidebar('', resolvePreselectedFloorId(currentMapTree, preselect));
-    } catch (e) {
-      console.error('Failed to load map tree', e);
-      if (sidebar) sidebar.innerHTML = '<div style="padding:16px;color:red;">Error loading tree.</div>';
-    }
-  } else {
+  if (currentMapTree) {
     renderNavigatorSidebar('', resolvePreselectedFloorId(currentMapTree, preselect));
+  }
+
+  try {
+    const json = await api('get_map_tree.php');
+    setMapTree(json.data);
+    if (modal.classList.contains('visible')) {
+      const currentSearch = sidebarSearch?.value.toLowerCase().trim() || '';
+      const activeFid =
+        sidebar?.querySelector('.fp-nav-floor.active')?.dataset.fid ||
+        resolvePreselectedFloorId(currentMapTree, preselect);
+      renderNavigatorSidebar(currentSearch, activeFid);
+    }
+  } catch (e) {
+    console.error('Failed to load map tree', e);
+    if (!currentMapTree && sidebar) {
+      sidebar.innerHTML = '<div style="padding:16px;color:red;">Error loading tree.</div>';
+    }
   }
 }
 
