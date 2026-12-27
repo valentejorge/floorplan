@@ -218,7 +218,7 @@ export function bindSearch() {
 
                     setTimeout(() => {
                       Promise.all([import('./engine.js'), import('./explorer.js')]).then(
-                        ([{ getLayerFurniture, focusNode }, { selectNodeById }]) => {
+                        ([{ getLayerFurniture }, { selectNodeById }]) => {
                           const hwId = el.dataset.hwId;
                           const furnitureLayer = getLayerFurniture();
                           const group = furnitureLayer.getChildren().find((node) => {
@@ -234,7 +234,6 @@ export function bindSearch() {
                           });
 
                           if (group) {
-                            focusNode(group);
                             selectNodeById(group.id());
                             highlightFocusNode(group, furnitureLayer);
                           }

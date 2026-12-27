@@ -111,28 +111,39 @@ export const SVG_TABLES = {
 
   // ── Lounge, Storage & Office Utilities ─────────────────────────────────────
   sofa: `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60" viewBox="0 0 120 60">
-    <defs><linearGradient id="sk-sf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#cbd5e1"/></linearGradient></defs>
-    <rect x="1" y="1" width="118" height="58" rx="12" fill="url(#sk-sf)"/>
-    <rect x="11" y="11" width="47" height="38" rx="7" fill="#f8fafc"/>
-    <rect x="62" y="11" width="47" height="38" rx="7" fill="#f8fafc"/>
-    <rect x="8" y="45" width="104" height="10" rx="5" fill="#cbd5e1" opacity="0.75"/>
+    <defs><linearGradient id="sk-sf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#eef2f6"/></linearGradient></defs>
+    <!-- Clean architectural frame: slim arms + backrest -->
+    <rect x="1" y="1" width="118" height="58" rx="9" fill="#cbd5e1"/>
+    <!-- Two crisp inset seat cushions -->
+    <rect x="12" y="14" width="46.5" height="43" rx="6" fill="url(#sk-sf)"/>
+    <rect x="61.5" y="14" width="46.5" height="43" rx="6" fill="url(#sk-sf)"/>
+    <!-- Subtle top backrest bolster -->
+    <rect x="12" y="3" width="96" height="9" rx="4.5" fill="#94a3b8" opacity="0.55"/>
   </svg>`,
 
   armchair: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-    <defs><linearGradient id="sk-ac" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#cbd5e1"/></linearGradient></defs>
-    <rect x="2" y="2" width="60" height="60" rx="12" fill="url(#sk-ac)"/>
-    <rect x="11" y="10" width="42" height="38" rx="8" fill="#f8fafc"/>
-    <rect x="10" y="46" width="44" height="10" rx="5" fill="#cbd5e1" opacity="0.8"/>
+    <defs><linearGradient id="sk-ac" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#eef2f6"/></linearGradient></defs>
+    <!-- Matching modern minimalist frame -->
+    <rect x="2" y="2" width="60" height="60" rx="9" fill="#cbd5e1"/>
+    <!-- Single centered plush seat cushion -->
+    <rect x="13" y="15" width="38" height="44" rx="6" fill="url(#sk-ac)"/>
+    <!-- Subtle backrest bolster -->
+    <rect x="13" y="4" width="38" height="9" rx="4.5" fill="#94a3b8" opacity="0.55"/>
   </svg>`,
 
   sofa_l: `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="140" viewBox="0 0 180 140">
-    <defs><linearGradient id="sk-sfl" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#cbd5e1"/></linearGradient></defs>
-    <path d="M12,2 H168 A10,10 0 0,1 178,12 V52 A10,10 0 0,1 168,62 H62 V128 A10,10 0 0,1 52,138 H12 A10,10 0 0,1 2,128 V12 A10,10 0 0,1 12,2 Z" fill="url(#sk-sfl)"/>
-    <rect x="14" y="14" width="48" height="38" rx="7" fill="#f8fafc"/>
-    <rect x="66" y="14" width="48" height="38" rx="7" fill="#f8fafc"/>
-    <rect x="118" y="14" width="48" height="38" rx="7" fill="#f8fafc"/>
-    <rect x="14" y="58" width="38" height="34" rx="7" fill="#f8fafc"/>
-    <rect x="14" y="96" width="38" height="32" rx="7" fill="#f8fafc"/>
+    <defs><linearGradient id="sk-sfl" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#eef2f6"/></linearGradient></defs>
+    <!-- Clean architectural L-frame -->
+    <path d="M10,1 H170 A9,9 0 0,1 179,10 V51 A9,9 0 0,1 170,60 H60 V130 A9,9 0 0,1 51,139 H10 A9,9 0 0,1 1,130 V10 A9,9 0 0,1 10,1 Z" fill="#cbd5e1"/>
+    <!-- North & West continuous slim backrest bolsters -->
+    <rect x="14" y="3" width="154" height="9" rx="4.5" fill="#94a3b8" opacity="0.55"/>
+    <rect x="3" y="14" width="9" height="114" rx="4.5" fill="#94a3b8" opacity="0.55"/>
+    <!-- Crisp modular seat cushions with uniform 3px seams -->
+    <rect x="14" y="14" width="44" height="44" rx="5" fill="url(#sk-sfl)"/>
+    <rect x="61" y="14" width="52" height="44" rx="5" fill="url(#sk-sfl)"/>
+    <rect x="116" y="14" width="52" height="44" rx="5" fill="url(#sk-sfl)"/>
+    <rect x="14" y="61" width="44" height="33" rx="5" fill="url(#sk-sfl)"/>
+    <rect x="14" y="97" width="44" height="31" rx="5" fill="url(#sk-sfl)"/>
   </svg>`,
 
   cabinet: `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="44" viewBox="0 0 100 44">
@@ -173,11 +184,13 @@ export const SVG_TABLES = {
     <circle cx="25" cy="96" r="2.5" fill="#38bdf8"/>
   </svg>`,
 
-  water_cooler: `<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50" viewBox="0 0 50 50">
-    <rect x="2" y="2" width="46" height="46" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
-    <circle cx="25" cy="25" r="15" fill="#e0f2fe"/>
-    <circle cx="25" cy="25" r="9.5" fill="#7dd3fc" opacity="0.8"/>
-    <circle cx="22" cy="22" r="3" fill="#ffffff" opacity="0.85"/>
+  water_cooler: `<svg xmlns="http://www.w3.org/2000/svg" width="46" height="46" viewBox="0 0 46 46">
+    <defs><linearGradient id="sk-wc" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#f1f5f9"/></linearGradient></defs>
+    <rect x="2" y="2" width="42" height="42" rx="7" fill="url(#sk-wc)" stroke="#cbd5e1" stroke-width="1.1"/>
+    <circle cx="23" cy="21" r="11.5" fill="#f0f9ff" stroke="#bae6fd" stroke-width="1.2"/>
+    <circle cx="23" cy="21" r="3.5" fill="#e0f2fe"/>
+    <circle cx="19" cy="38.5" r="1.6" fill="#38bdf8"/>
+    <circle cx="27" cy="38.5" r="1.6" fill="#f87171"/>
   </svg>`,
 
   restroom_toilet: `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="66" viewBox="0 0 44 66">

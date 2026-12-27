@@ -21,10 +21,11 @@ export function computeRippleScale(width, height, expandPx = 28) {
 }
 
 /**
- * Displays a modern Dual-Ripple contour ping around `node` on `layer`.
- * Two staggered rounded-rectangle waves radiate smoothly outward from the
- * exact footprint of the workstation/rack with StrongEaseOut, paired with a
- * subtle settling glow on the asset itself.
+ * Displays a refined multi-wave contour sonar ping around `node` on `layer`.
+ * Designed to pull the eye immediately at full-room Fit view without jarring
+ * camera zoom: three staggered rounded-contour waves radiate smoothly outward
+ * from the exact asset footprint with StrongEaseOut while the desk itself
+ * holds a calm tinted highlight.
  *
  * @param {Konva.Node} node
  * @param {Konva.Layer} layer
@@ -42,7 +43,7 @@ export function highlightFocusNode(node, layer) {
   const h = Math.max(36, rect.height + pad * 2);
   const cx = rect.x + rect.width / 2;
   const cy = rect.y + rect.height / 2;
-  const baseRadius = Math.min(14, Math.min(w, h) * 0.22);
+  const baseRadius = Math.min(14, Math.min(w, h) * 0.24);
 
   const container = new Konva.Group({
     x: cx,
@@ -51,16 +52,19 @@ export function highlightFocusNode(node, layer) {
     listening: false,
   });
 
-  // Soft target glow that holds briefly right on the asset contour
+  // Soft target glow right on the asset footprint so it stays anchored during waves
   const coreGlow = new Konva.Rect({
     x: -w / 2,
     y: -h / 2,
     width: w,
     height: h,
     cornerRadius: baseRadius,
-    fill: 'rgba(150, 27, 126, 0.16)',
+    fill: 'rgba(150, 27, 126, 0.18)',
     stroke: BRAND_COLOR,
-    strokeWidth: 2,
+    strokeWidth: 2.2,
+    shadowColor: BRAND_COLOR,
+    shadowBlur: 14,
+    shadowOpacity: 0.35,
     opacity: 0.95,
     listening: false,
   });
@@ -69,20 +73,22 @@ export function highlightFocusNode(node, layer) {
   layer.add(container);
   layer.batchDraw();
 
-  // Gently fade out core glow after the ripples land
+  // Gently dissolve core glow once the sonar waves settle
   setTimeout(() => {
     if (!container.getStage()) return;
     new Konva.Tween({
       node: coreGlow,
-      duration: 0.55,
+      duration: 0.65,
       opacity: 0,
       easing: Konva.Easings.EaseInOut,
     }).play();
-  }, 550);
+  }, 1150);
 
+  // Three staggered contour sonar waves readable even at full-room Fit zoom
   const waves = [
-    { delay: 0, expandPx: 26, duration: 0.85, fillOpacity: 0.15, strokeWidth: 2.2 },
-    { delay: 190, expandPx: 34, duration: 0.95, fillOpacity: 0.08, strokeWidth: 1.6 },
+    { delay: 0,   expandPx: 34, duration: 0.9,  fillOpacity: 0.16, strokeWidth: 2.4 },
+    { delay: 260, expandPx: 44, duration: 0.95, fillOpacity: 0.10, strokeWidth: 2.0 },
+    { delay: 520, expandPx: 54, duration: 1.0,  fillOpacity: 0.05, strokeWidth: 1.5 },
   ];
 
   let completed = 0;
@@ -94,23 +100,19 @@ export function highlightFocusNode(node, layer) {
         y: -h / 2,
         width: w,
         height: h,
-        offsetX: 0,
-        offsetY: 0,
         cornerRadius: baseRadius,
         fill: `rgba(150, 27, 126, ${wave.fillOpacity})`,
         stroke: BRAND_COLOR,
         strokeWidth: wave.strokeWidth,
-        opacity: 0.9,
         listening: false,
       });
 
-      // Center-origin group so scaleX/scaleY expands evenly in all 4 directions
       const waveGroup = new Konva.Group({
         x: 0,
         y: 0,
         scaleX: 1,
         scaleY: 1,
-        opacity: 0.9,
+        opacity: 0.92,
         listening: false,
       });
       waveGroup.add(ripple);
