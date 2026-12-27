@@ -32,24 +32,30 @@ const WALL_PRESETS = {
     strokeWidth: 10,
     dash: [],
     opacity: 1,
-    shadowColor: 'rgba(15, 23, 42, 0.35)',
-    shadowBlur: 18,
+    shadowColor: 'rgba(15, 23, 42, 0.22)',
+    shadowBlur: 10,
+    shadowOffsetX: 2,
+    shadowOffsetY: 3,
   },
   interior: {
     stroke: '#64748b',
     strokeWidth: 5,
     dash: [],
     opacity: 1,
-    shadowColor: 'rgba(15, 23, 42, 0.2)',
-    shadowBlur: 10,
+    shadowColor: 'rgba(15, 23, 42, 0.14)',
+    shadowBlur: 6,
+    shadowOffsetX: 1.5,
+    shadowOffsetY: 2,
   },
   glass: {
     stroke: 'rgba(56, 189, 248, 0.95)',
     strokeWidth: 4,
     dash: [10, 6],
     opacity: 0.85,
-    shadowColor: 'rgba(56, 189, 248, 0.4)',
-    shadowBlur: 8,
+    shadowColor: 'rgba(56, 189, 248, 0.25)',
+    shadowBlur: 5,
+    shadowOffsetX: 1,
+    shadowOffsetY: 2,
   },
 };
 
@@ -73,12 +79,12 @@ export const IT_CAPABLE_TYPES = new Set([
 
 const DEVICE_OPTIONS = [
   { value: 'none', label: 'None' },
-  { value: 'desktop_single', label: 'Desktop (1 Monitor)' },
-  { value: 'desktop_dual', label: 'Desktop (2 Monitors)' },
+  { value: 'desktop_single', label: '1 Monitor' },
+  { value: 'desktop_dual', label: '2 Monitors' },
   { value: 'laptop', label: 'Laptop' },
   { value: 'macbook', label: 'MacBook' },
   { value: 'printer_unit', label: 'Desk Printer' },
-  { value: 'conference_phone', label: 'Conference Phone' },
+  { value: 'conference_phone', label: 'Conf. Phone' },
 ];
 
 const CHAIR_OPTIONS = [
@@ -124,13 +130,26 @@ export function computeNodeRealBounds(node) {
 }
 
 /**
+ * Smoothly dismisses the Edit Mode takeover Inspector back to the active studio tab
+ * without losing the current canvas selection.
+ */
+export function dismissEditInspector() {
+  const panel = document.getElementById('properties-panel');
+  const explorer = document.getElementById('explorer-panel');
+  panel?.classList.remove('is-inspector-open');
+  explorer?.classList.remove('has-inspector-open');
+}
+
+/**
  * Updates `#properties-panel` with host details (View Mode) or rich contextual controls (Edit Mode).
  */
 export function updatePropertiesPanel(node) {
   const panel = document.getElementById('properties-panel');
+  const explorer = document.getElementById('explorer-panel');
   if (!panel) return;
 
   if (!node) {
+    dismissEditInspector();
     renderHostDetails(null, panel);
     return;
   }
@@ -139,6 +158,7 @@ export function updatePropertiesPanel(node) {
   const data = node.getAttr('entityData') || node.getAttr('assetData') || {};
 
   if (!isEditing) {
+    dismissEditInspector();
     const hw =
       data.assigned_hardware && data.assigned_hardware.length > 0
         ? data.assigned_hardware[0]
@@ -166,7 +186,7 @@ export function updatePropertiesPanel(node) {
   }
 
   panel.classList.remove('is-hidden');
-  panel.style.display = 'block';
+  panel.style.display = '';
 
   const name = data.name || data.hardware_name || node.id();
   const bounds = computeNodeRealBounds(node);
@@ -178,6 +198,15 @@ export function updatePropertiesPanel(node) {
   const assigned = Array.isArray(data.assigned_hardware) ? data.assigned_hardware : [];
   const isWorkstation = isFurniture && WORKSTATION_TYPES.has(itemType);
   const isItCapable = isFurniture && (IT_CAPABLE_TYPES.has(itemType) || assigned.length > 0);
+  const typeBadge = isZone
+    ? 'Floor Zone'
+    : isWall
+      ? 'Wall'
+      : isWorkstation
+        ? 'Workstation'
+        : isItCapable
+          ? 'IT Asset'
+          : 'Furniture';
 
   let contextualSection = '';
 
@@ -286,14 +315,22 @@ export function updatePropertiesPanel(node) {
   }
 
   panel.innerHTML = `
-    <div class="fp-properties__title">Inspector</div>
-    <div class="fp-inspector-body">
-      <div class="fp-input-group" style="margin-bottom:8px;">
+    <div class="fp-inspector-header">
+      <button type="button" id="btn-inspector-back" class="fp-inspector-back" title="Back to studio tabs">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 18l-6-6 6-6"/>
+        </svg>
+        <span>Back</span>
+      </button>
+      <span class="fp-inspector-badge">${escapeHtml(typeBadge)}</span>
+    </div>
+    <div class="fp-inspector-body fp-inspector-scroll">
+      <div class="fp-input-group" style="margin-bottom:10px;">
         <span class="fp-input-prefix" style="width:38px;">Name</span>
         <input type="text" id="prop-name" value="${escapeHtml(name)}" class="fp-input-field" />
       </div>
 
-      <div class="fp-prop-grid" style="margin-bottom:8px;">
+      <div class="fp-prop-grid" style="margin-bottom:10px;">
         <div class="fp-input-group">
           <span class="fp-input-prefix">X</span>
           <input type="number" id="prop-x" value="${Math.round(node.x())}" class="fp-input-field" />
@@ -314,6 +351,13 @@ export function updatePropertiesPanel(node) {
       ${contextualSection}
     </div>
   `;
+
+  panel.classList.add('is-inspector-open');
+  explorer?.classList.add('has-inspector-open');
+
+  document.getElementById('btn-inspector-back')?.addEventListener('click', () => {
+    dismissEditInspector();
+  });
 
   const commitChange = async () => {
     const { requestRender } = await import('../engine.js');
@@ -403,6 +447,8 @@ export function updatePropertiesPanel(node) {
       node.rotation(deg);
       const labelGroup = node.findOne?.('.asset-label-group');
       if (labelGroup) labelGroup.rotation(-deg);
+      const { syncNodeShadowDirection } = await import('../furniture.js');
+      syncNodeShadowDirection(node);
       panel.querySelectorAll('#prop-rot-presets .fp-seg-btn').forEach((b) => b.classList.remove('is-active'));
       btn.classList.add('is-active');
       await commitChange();

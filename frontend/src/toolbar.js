@@ -10,6 +10,7 @@ import { mapStore, EVENTS } from './state/map-store.js';
 import { closeModal } from './modal.js';
 import { notify } from './notify.js';
 import { startCatalogDrag, clearCatalogDrag } from './tools/drag-preview.js';
+import { dismissEditInspector } from './panels/properties-panel.js';
 
 let activeEditTab = 'build';
 
@@ -22,6 +23,9 @@ export function setActiveEditTab(tabName) {
   const valid = ['build', 'furniture', 'assets', 'layers'];
   const next = valid.includes(tabName) ? tabName : 'build';
   activeEditTab = next;
+
+  // Switching to any studio tab smoothly slides out the contextual Inspector takeover
+  dismissEditInspector();
 
   const isEditing = Boolean(document.getElementById('main-layout')?.classList.contains('is-editing'));
 
@@ -121,6 +125,7 @@ export function bindToolbar() {
       setActiveEditTab('build');
       syncCursorAndHint(mapStore.getActiveTool());
     } else {
+      dismissEditInspector();
       ['build-tab-panel', 'furniture-catalog-panel', 'assets-catalog-panel', 'layers-body'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.style.display = 'none';

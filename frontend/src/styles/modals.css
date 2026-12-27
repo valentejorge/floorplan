@@ -254,8 +254,8 @@ textarea {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-input:not(.fp-topbar__input):focus,
-input:not(.fp-topbar__input):focus-visible,
+input:not(.fp-topbar__input):not(.fp-input-field):focus,
+input:not(.fp-topbar__input):not(.fp-input-field):focus-visible,
 select:focus,
 select:focus-visible,
 textarea:focus,
@@ -270,7 +270,9 @@ textarea:focus-visible,
 }
 
 .fp-topbar__input:focus,
-.fp-topbar__input:focus-visible {
+.fp-topbar__input:focus-visible,
+.fp-input-field:focus,
+.fp-input-field:focus-visible {
   border: none !important;
   box-shadow: none !important;
   outline: none !important;

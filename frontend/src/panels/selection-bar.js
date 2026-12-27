@@ -250,9 +250,13 @@ function handleActionClick(action) {
     const delta = action === 'rotate-cw' ? 90 : -90;
     const nextRot = ((Math.round(node.rotation()) + delta) % 360 + 360) % 360;
     node.rotation(nextRot);
-    // Keep any asset label horizontal
+    // Keep any asset label horizontal & shadow light angle consistent
     const labelGroup = node.findOne?.('.asset-label-group');
     if (labelGroup) labelGroup.rotation(-nextRot);
+    import('../furniture.js').then(({ syncNodeShadowDirection }) => {
+      syncNodeShadowDirection(node);
+      requestRender();
+    });
     requestRender();
     commitHistory();
     updateSelectionBar();

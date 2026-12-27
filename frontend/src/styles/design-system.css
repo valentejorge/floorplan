@@ -138,12 +138,13 @@
   align-items: center;
   background: var(--fp-bg);
   border: 1px solid var(--fp-border);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 4px 8px;
-  transition: border-color 0.2s;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .fp-input-group:focus-within {
-  border-color: #0d99ff;
+  border-color: var(--fp-primary);
+  box-shadow: 0 0 0 3px rgba(150, 27, 126, 0.16);
 }
 .fp-input-prefix {
   font-size: 10px;

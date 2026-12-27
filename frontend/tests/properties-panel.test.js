@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { updatePropertiesPanel } from '../src/panels/properties-panel.js';
+import { updatePropertiesPanel, dismissEditInspector } from '../src/panels/properties-panel.js';
 
 function makeMockNode({ id, name = 'furniture', entityData = {}, x = 200, y = 150, rotation = 0 }) {
   return {
@@ -23,7 +23,9 @@ describe('panels/properties-panel contextual Edit Inspector', () => {
   beforeEach(() => {
     document.body.innerHTML = `
       <div id="main-layout" class="is-editing">
-        <div id="properties-panel"></div>
+        <aside id="explorer-panel">
+          <div id="properties-panel"></div>
+        </aside>
       </div>
     `;
   });
@@ -91,5 +93,35 @@ describe('panels/properties-panel contextual Edit Inspector', () => {
     expect(panel.querySelector('#prop-workstation-device')).toBeNull();
     expect(panel.querySelector('#prop-workstation-chair')).toBeNull();
     expect(panel.querySelector('#btn-inspector-assign-asset')).toBeNull();
+  });
+
+  it('opens full-height takeover drawer on selection and dismisses cleanly via Back button', () => {
+    const desk = makeMockNode({
+      id: 'desk-takeover',
+      entityData: {
+        id: 'desk-takeover',
+        name: 'Analyst Desk',
+        type: 'desk_straight',
+        layer: 'furniture',
+      },
+    });
+
+    updatePropertiesPanel(desk);
+    const panel = document.getElementById('properties-panel');
+    const explorer = document.getElementById('explorer-panel');
+
+    expect(panel.classList.contains('is-inspector-open')).toBe(true);
+    expect(explorer.classList.contains('has-inspector-open')).toBe(true);
+    expect(panel.querySelector('.fp-inspector-badge')?.textContent).toBe('Workstation');
+
+    panel.querySelector('#btn-inspector-back')?.click();
+    expect(panel.classList.contains('is-inspector-open')).toBe(false);
+    expect(explorer.classList.contains('has-inspector-open')).toBe(false);
+
+    // Re-open and verify programmatic dismissal
+    updatePropertiesPanel(desk);
+    expect(panel.classList.contains('is-inspector-open')).toBe(true);
+    dismissEditInspector();
+    expect(panel.classList.contains('is-inspector-open')).toBe(false);
   });
 });

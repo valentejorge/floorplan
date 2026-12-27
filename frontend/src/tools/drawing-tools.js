@@ -202,9 +202,9 @@ export function handleWallDown(e) {
       opacity: style.opacity,
       id,
       name: 'wall',
-      shadowColor: 'rgba(15, 23, 42, 0.3)',
-      shadowBlur: 12,
-      shadowOffset: { x: 4, y: 6 },
+      shadowColor: wallType === 'glass' ? 'rgba(56, 189, 248, 0.25)' : wallType === 'interior' ? 'rgba(15, 23, 42, 0.14)' : 'rgba(15, 23, 42, 0.22)',
+      shadowBlur: wallType === 'exterior' ? 10 : wallType === 'interior' ? 6 : 5,
+      shadowOffset: wallType === 'exterior' ? { x: 2, y: 3 } : wallType === 'interior' ? { x: 1.5, y: 2 } : { x: 1, y: 2 },
     });
     line.setAttr('entityData', { id, name: 'New Wall', wallType, layer: 'architecture' });
     getLayerArchitecture().add(line);

@@ -152,6 +152,8 @@ export function bindModeToggle() {
 
           if (res.status === 'success') {
             markHistorySaved();
+            const { invalidateAssetsCatalog } = await import('./assets-catalog.js');
+            invalidateAssetsCatalog();
             notify('Changes saved successfully!', 'success');
           } else {
             throw new Error(res.error || res.message || 'Unknown backend error');
@@ -167,6 +169,8 @@ export function bindModeToggle() {
 
         const { resetHistory } = await import('./history.js');
         resetHistory(preEditState);
+        const { invalidateAssetsCatalog } = await import('./assets-catalog.js');
+        invalidateAssetsCatalog();
         notify('Edit cancelled.', 'success');
       }
 

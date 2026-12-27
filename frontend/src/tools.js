@@ -269,6 +269,10 @@ export function bindToolsToStage() {
           node.rotation(nextRot);
           const labelGroup = node.findOne?.('.asset-label-group');
           if (labelGroup) labelGroup.rotation(-nextRot);
+          import('./furniture.js').then(({ syncNodeShadowDirection }) => {
+            syncNodeShadowDirection(node);
+            node.getLayer()?.batchDraw();
+          });
           node.getLayer()?.batchDraw();
           getTransformer().getLayer()?.batchDraw();
           commitHistory();

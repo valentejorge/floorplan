@@ -68,14 +68,20 @@ export async function unassignHardwareFromNode(node, hardwareId, { onAfterChange
   const data = node?.getAttr('entityData');
   if (!data || !Array.isArray(data.assigned_hardware)) return null;
 
-  const before = data.assigned_hardware.length;
+  const removed = data.assigned_hardware.find(
+    (hw) => String(hw.hardware_id ?? hw.id ?? hw) === String(hardwareId)
+  );
+  if (!removed) return data;
+
   data.assigned_hardware = data.assigned_hardware.filter(
     (hw) => String(hw.hardware_id ?? hw.id ?? hw) !== String(hardwareId)
   );
-  if (data.assigned_hardware.length === before) return data;
 
   node.setAttr('entityData', data);
   await rerenderFurnitureNode(node, data);
+
+  const { returnAssetToCatalog } = await import('../assets-catalog.js');
+  if (returnAssetToCatalog) returnAssetToCatalog(removed);
 
   commitHistory();
   if (onAfterChange) onAfterChange();
