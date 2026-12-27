@@ -14,41 +14,77 @@ export async function populateFurnitureCatalog() {
 
   const { SVG_ARCH, SVG_TABLES, SVG_CHAIRS } = await import('./skins.js');
 
-  const items = [
-    // Architecture
-    { type: 'door', label: 'Door (80cm)', svg: SVG_ARCH.door },
-    { type: 'window', label: 'Window (1.2m)', svg: SVG_ARCH.window },
-
-    // Desks & Tables
-    { type: 'desk_straight', label: 'Straight Desk', svg: SVG_TABLES.desk_straight },
-    { type: 'desk_small', label: 'Small Desk', svg: SVG_TABLES.desk_small },
-    { type: 'desk_l', label: 'L-Desk', svg: SVG_TABLES.desk_l },
-    { type: 'desk_round', label: 'Round Table', svg: SVG_TABLES.desk_round },
-    { type: 'meeting_table', label: 'Meeting Table', svg: SVG_TABLES.meeting_table },
-
-    // Chairs
-    { type: 'office_chair', label: 'Chair', svg: SVG_CHAIRS.office_chair },
-    { type: 'executive_chair', label: 'Executive Chair', svg: SVG_CHAIRS.executive_chair },
-    { type: 'meeting_chairs_4', label: 'Chairs (x4)', svg: SVG_CHAIRS.meeting_chairs_4 },
-    { type: 'meeting_chairs_6', label: 'Chairs (x6)', svg: SVG_CHAIRS.meeting_chairs_6 },
-
-    // Decor & Utilities
-    { type: 'rack_cabinet', label: 'Server Rack', svg: SVG_TABLES.rack_cabinet },
-    { type: 'office_partition_80', label: 'Partition 80', svg: SVG_TABLES.office_partition_80 },
-    { type: 'office_partition_160', label: 'Partition 160', svg: SVG_TABLES.office_partition_160 },
-    { type: 'sofa', label: 'Sofa', svg: SVG_TABLES.sofa },
-    { type: 'ac_unit', label: 'AC Unit', svg: SVG_TABLES.ac_unit },
-    { type: 'water_cooler', label: 'Water Cooler', svg: SVG_TABLES.water_cooler },
-    { type: 'plant', label: 'Plant', svg: SVG_TABLES.plant },
+  const sections = [
+    {
+      title: 'Workstations & Tables',
+      items: [
+        { type: 'desk_straight', label: 'Straight Desk', svg: SVG_TABLES.desk_straight },
+        { type: 'desk_small', label: 'Small Desk', svg: SVG_TABLES.desk_small },
+        { type: 'desk_l', label: 'L-Desk', svg: SVG_TABLES.desk_l },
+        { type: 'desk_round', label: 'Round Table', svg: SVG_TABLES.desk_round },
+        { type: 'meeting_table', label: 'Meeting Table', svg: SVG_TABLES.meeting_table },
+        { type: 'reception_counter', label: 'Reception Desk', svg: SVG_TABLES.reception_counter },
+      ],
+    },
+    {
+      title: 'Seating',
+      items: [
+        { type: 'office_chair', label: 'Office Chair', svg: SVG_CHAIRS.office_chair },
+        { type: 'executive_chair', label: 'Executive Chair', svg: SVG_CHAIRS.executive_chair },
+        { type: 'meeting_chairs_4', label: 'Chairs (x4)', svg: SVG_CHAIRS.meeting_chairs_4 },
+        { type: 'meeting_chairs_6', label: 'Chairs (x6)', svg: SVG_CHAIRS.meeting_chairs_6 },
+      ],
+    },
+    {
+      title: 'IT & Network',
+      items: [
+        { type: 'rack_cabinet', label: 'Server Rack', svg: SVG_TABLES.rack_cabinet },
+        { type: 'printer_floor', label: 'Floor Copier', svg: SVG_TABLES.printer_floor },
+        { type: 'wifi_ap', label: 'Wi-Fi AP', svg: SVG_TABLES.wifi_ap },
+        { type: 'tv_wall', label: 'Wall Display', svg: SVG_TABLES.tv_wall },
+        { type: 'whiteboard', label: 'Whiteboard', svg: SVG_TABLES.whiteboard },
+        { type: 'ac_unit', label: 'AC / CRAC Unit', svg: SVG_TABLES.ac_unit },
+      ],
+    },
+    {
+      title: 'Lounge & Storage',
+      items: [
+        { type: 'sofa', label: 'Sofa', svg: SVG_TABLES.sofa },
+        { type: 'armchair', label: 'Armchair', svg: SVG_TABLES.armchair },
+        { type: 'sofa_l', label: 'Corner Sofa', svg: SVG_TABLES.sofa_l },
+        { type: 'coffee_table', label: 'Coffee Table', svg: SVG_TABLES.coffee_table },
+        { type: 'cabinet', label: 'Cabinet', svg: SVG_TABLES.cabinet },
+        { type: 'office_partition_80', label: 'Partition 80', svg: SVG_TABLES.office_partition_80 },
+        { type: 'office_partition_160', label: 'Partition 160', svg: SVG_TABLES.office_partition_160 },
+      ],
+    },
+    {
+      title: 'Amenities & Fixtures',
+      items: [
+        { type: 'plant', label: 'Plant', svg: SVG_TABLES.plant },
+        { type: 'water_cooler', label: 'Water Cooler', svg: SVG_TABLES.water_cooler },
+        { type: 'coffee_station', label: 'Coffee Bar', svg: SVG_TABLES.coffee_station },
+        { type: 'restroom_sink', label: 'Sink', svg: SVG_TABLES.restroom_sink },
+        { type: 'restroom_toilet', label: 'Toilet', svg: SVG_TABLES.restroom_toilet },
+        { type: 'door', label: 'Door (80cm)', svg: SVG_ARCH.door },
+        { type: 'window', label: 'Window (1.2m)', svg: SVG_ARCH.window },
+      ],
+    },
   ];
 
-  panel.innerHTML = items
+  panel.innerHTML = sections
     .map(
-      (it) => `
-    <div class="fp-furniture-card" draggable="true" data-type="${it.type}">
-      ${it.svg}
-      <div class="fp-furniture-card__label">${it.label}</div>
-    </div>
+      (sec) => `
+    <div class="fp-catalog-section-title">${sec.title}</div>
+    ${sec.items
+      .map(
+        (it) => `
+      <div class="fp-furniture-card" draggable="true" data-type="${it.type}">
+        ${it.svg}
+        <div class="fp-furniture-card__label">${it.label}</div>
+      </div>`
+      )
+      .join('')}
   `
     )
     .join('');

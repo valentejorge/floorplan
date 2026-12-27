@@ -517,7 +517,9 @@ export const APP_SHELL_HTML = `
                 <option value="desk_l">L-Desk</option>
                 <option value="desk_round">Round Table</option>
                 <option value="meeting_table">Meeting Table</option>
+                <option value="reception_counter">Reception Desk</option>
                 <option value="rack_cabinet">Server Rack</option>
+                <option value="printer_floor">Floor Copier</option>
               </select>
             </div>
 

@@ -33,10 +33,21 @@ export function findNearestDropTarget(point, candidates, maxRadius = 72) {
   if (!point || !Array.isArray(candidates)) return null;
 
   let best = null;
+  const nonDropTypes = new Set([
+    'door',
+    'window',
+    'plant',
+    'sofa',
+    'armchair',
+    'sofa_l',
+    'coffee_table',
+    'restroom_toilet',
+    'restroom_sink',
+  ]);
   for (const item of candidates) {
     if (!item) continue;
-    // Skip architectural openings (doors/windows) and decor plants
-    if (item.type === 'door' || item.type === 'window' || item.type === 'plant') continue;
+    // Skip architectural openings and non-IT lounge/decor fixtures
+    if (nonDropTypes.has(item.type)) continue;
     const dist = Math.hypot((Number(item.x) || 0) - point.x, (Number(item.y) || 0) - point.y);
     if (dist <= maxRadius && (!best || dist < best.dist)) {
       best = { ...item, dist };

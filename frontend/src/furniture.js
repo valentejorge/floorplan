@@ -6,21 +6,31 @@ import { skinManager } from './skins.js';
 // Used by getShadowProps() to compute realistic drop shadows.
 // Desk surface ~75cm, chairs ~100cm (backrest), server rack ~180cm, etc.
 export const ASSET_HEIGHT_CM = {
-  // Furniture
+  // Furniture & Tables
   desk_small:             75,
   desk_straight:          75,
   desk_l:                 75,
   desk_round:             75,
   meeting_table:          75,
+  reception_counter:      105,
+  coffee_table:           45,
   rack_cabinet:           180,
+  printer_floor:          105,
+  wifi_ap:                8,
   sofa:                   85,
+  armchair:               85,
+  sofa_l:                 85,
+  cabinet:                90,
+  coffee_station:         95,
   plant:                  120,
   ac_unit:                200,
   water_cooler:           130,
+  restroom_toilet:        75,
+  restroom_sink:          85,
   office_partition_80:    80,
   office_partition_160:   160,
   tv_wall:                10,   // flat on wall
-  whiteboard:             180,
+  whiteboard:             10,   // flat on wall
   // Chairs
   office_chair:           100,
   executive_chair:        120,
@@ -30,6 +40,7 @@ export const ASSET_HEIGHT_CM = {
   desktop_single:         45,
   desktop_dual:           45,
   laptop:                 5,
+  macbook:                5,
   server_unit:            4,    // 1U = 4.4 cm
   switch_unit:            4,
   printer_unit:           35,
