@@ -1,10 +1,19 @@
 /**
  * panels/properties-panel.js — Contextual Inspector for View Mode & Pro Edit Mode.
- * Computes true bounding dimensions for Konva.Group furniture, supports inline rename,
- * rotation presets, floor zone colors/opacity, wall style switching, and OCS host links.
+ *
+ * Single source of truth for editing any selected floorplan entity:
+ * - Common: inline Name, X/Y/W/H geometry
+ * - Floor Zones: color swatches + opacity slider
+ * - Walls: Exterior / Interior / Glass style switcher
+ * - Furniture: Quick Rotate (0°/90°/180°/270°)
+ *   - Workstations (desks/counters): inline Device & Chair selectors (live + Undo)
+ *   - IT-capable furniture (desks/racks/printers/etc.): inline OCS host pills with
+ *     one-click Unassign (`×`) + "+ Assign from Assets" tab shortcut
+ *   - Decor & openings (plants/sofas/doors/windows): clean minimal controls only
  */
 import { escapeHtml } from '../utils/dom.js';
 import { renderHostDetails } from './hosts-panel.js';
+import { unassignHardwareFromNode, updateWorkstationLayout } from './layout-config-panel.js';
 
 const FLOOR_SWATCHES = [
   '#9ab8a0',
@@ -43,6 +52,40 @@ const WALL_PRESETS = {
     shadowBlur: 8,
   },
 };
+
+export const WORKSTATION_TYPES = new Set([
+  'desk_straight',
+  'desk_small',
+  'desk_l',
+  'desk_round',
+  'reception_counter',
+]);
+
+export const IT_CAPABLE_TYPES = new Set([
+  ...WORKSTATION_TYPES,
+  'meeting_table',
+  'rack_cabinet',
+  'printer_floor',
+  'wifi_ap',
+  'tv_wall',
+  'conference_phone',
+]);
+
+const DEVICE_OPTIONS = [
+  { value: 'none', label: 'None' },
+  { value: 'desktop_single', label: 'Desktop (1 Monitor)' },
+  { value: 'desktop_dual', label: 'Desktop (2 Monitors)' },
+  { value: 'laptop', label: 'Laptop' },
+  { value: 'macbook', label: 'MacBook' },
+  { value: 'printer_unit', label: 'Desk Printer' },
+  { value: 'conference_phone', label: 'Conference Phone' },
+];
+
+const CHAIR_OPTIONS = [
+  { value: 'none', label: 'None' },
+  { value: 'office_chair', label: 'Office Chair' },
+  { value: 'executive_chair', label: 'Executive Chair' },
+];
 
 /**
  * Computes real visual `{ width, height }` in world units even for `Konva.Group` furniture
@@ -83,7 +126,7 @@ export function computeNodeRealBounds(node) {
 /**
  * Updates `#properties-panel` with host details (View Mode) or rich contextual controls (Edit Mode).
  */
-export function updatePropertiesPanel(node, { onOpenLayoutConfig }) {
+export function updatePropertiesPanel(node) {
   const panel = document.getElementById('properties-panel');
   if (!panel) return;
 
@@ -131,6 +174,10 @@ export function updatePropertiesPanel(node, { onOpenLayoutConfig }) {
   const isZone = data.layer === 'floor' || node.name() === 'zone';
   const isWall = Boolean(data.wallType) || node.getClassName?.() === 'Line';
   const currentRot = ((Math.round(node.rotation?.() || 0) % 360) + 360) % 360;
+  const itemType = data.layout?.table || data.type || node.getAttr?.('entityType') || '';
+  const assigned = Array.isArray(data.assigned_hardware) ? data.assigned_hardware : [];
+  const isWorkstation = isFurniture && WORKSTATION_TYPES.has(itemType);
+  const isItCapable = isFurniture && (IT_CAPABLE_TYPES.has(itemType) || assigned.length > 0);
 
   let contextualSection = '';
 
@@ -166,18 +213,7 @@ export function updatePropertiesPanel(node, { onOpenLayoutConfig }) {
       </div>
     `;
   } else if (isFurniture) {
-    const assigned = Array.isArray(data.assigned_hardware) ? data.assigned_hardware : [];
-    const hostBadges =
-      assigned.length > 0
-        ? assigned
-            .map(
-              (hw) =>
-                `<span class="fp-inspector-host-pill">${escapeHtml(hw.hardware_name || `Host #${hw.hardware_id}`)}</span>`
-            )
-            .join('')
-        : '<span class="fp-text-muted">No OCS host assigned</span>';
-
-    contextualSection = `
+    contextualSection += `
       <div class="fp-inspector-section">
         <div class="fp-text-label" style="margin-bottom:6px;">Quick Rotate</div>
         <div class="fp-seg-group fp-seg-group--4" id="prop-rot-presets">
@@ -189,14 +225,64 @@ export function updatePropertiesPanel(node, { onOpenLayoutConfig }) {
             .join('')}
         </div>
       </div>
-      <div class="fp-inspector-section">
-        <div class="fp-text-label" style="margin-bottom:5px;">OCS Assets</div>
-        <div class="fp-inspector-hosts">${hostBadges}</div>
-        <button type="button" class="fp-btn fp-btn--outline" id="btn-edit-asset-layout" style="width:100%; font-size:11px; margin-top:8px; justify-content:center;">
-          Configure Layout &amp; Assets
-        </button>
-      </div>
     `;
+
+    if (isWorkstation) {
+      const curDevice = data.layout?.device || 'none';
+      const curChair = data.layout?.chair || 'none';
+      contextualSection += `
+        <div class="fp-inspector-section">
+          <div class="fp-text-label" style="margin-bottom:6px;">Workstation Setup</div>
+          <div class="fp-inspector-select-grid">
+            <label class="fp-inspector-field">
+              <span>Device</span>
+              <select id="prop-workstation-device" class="fp-select fp-select--compact">
+                ${DEVICE_OPTIONS.map(
+                  (opt) =>
+                    `<option value="${opt.value}" ${curDevice === opt.value ? 'selected' : ''}>${opt.label}</option>`
+                ).join('')}
+              </select>
+            </label>
+            <label class="fp-inspector-field">
+              <span>Chair</span>
+              <select id="prop-workstation-chair" class="fp-select fp-select--compact">
+                ${CHAIR_OPTIONS.map(
+                  (opt) =>
+                    `<option value="${opt.value}" ${curChair === opt.value ? 'selected' : ''}>${opt.label}</option>`
+                ).join('')}
+              </select>
+            </label>
+          </div>
+        </div>
+      `;
+    }
+
+    if (isItCapable) {
+      const hostBadges =
+        assigned.length > 0
+          ? assigned
+              .map((hw) => {
+                const hwId = hw.hardware_id ?? hw.id ?? hw;
+                const hwName = hw.hardware_name || hw.name || `Host #${hwId}`;
+                return `
+                  <span class="fp-inspector-host-pill">
+                    <span>${escapeHtml(hwName)}</span>
+                    <button type="button" class="fp-inspector-host-remove" data-hw-id="${escapeHtml(hwId)}" title="Unassign ${escapeHtml(hwName)}" aria-label="Unassign ${escapeHtml(hwName)}">&times;</button>
+                  </span>`;
+              })
+              .join('')
+          : '<span class="fp-text-muted">No OCS host assigned</span>';
+
+      contextualSection += `
+        <div class="fp-inspector-section">
+          <div class="fp-text-label" style="margin-bottom:5px;">OCS Assets</div>
+          <div class="fp-inspector-hosts">${hostBadges}</div>
+          <button type="button" class="fp-btn fp-btn--outline" id="btn-inspector-assign-asset" style="width:100%; font-size:11px; margin-top:8px; justify-content:center;">
+            + Assign from Assets
+          </button>
+        </div>
+      `;
+    }
   }
 
   panel.innerHTML = `
@@ -324,9 +410,32 @@ export function updatePropertiesPanel(node, { onOpenLayoutConfig }) {
     });
   });
 
-  if (isFurniture) {
-    document.getElementById('btn-edit-asset-layout')?.addEventListener('click', () => {
-      onOpenLayoutConfig(node);
+  // Inline Workstation Device & Chair controls (live + Undo)
+  document.getElementById('prop-workstation-device')?.addEventListener('change', async (e) => {
+    await updateWorkstationLayout(node, { device: e.target.value });
+  });
+
+  document.getElementById('prop-workstation-chair')?.addEventListener('change', async (e) => {
+    await updateWorkstationLayout(node, { chair: e.target.value });
+  });
+
+  // Inline OCS Asset unassign (`×`) & "+ Assign from Assets" tab jump
+  panel.querySelectorAll('.fp-inspector-host-remove').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const hwId = btn.dataset.hwId;
+      await unassignHardwareFromNode(node, hwId, {
+        onAfterChange: async () => {
+          updatePropertiesPanel(node);
+          const { refreshExplorer } = await import('../explorer.js');
+          refreshExplorer();
+        },
+      });
     });
-  }
+  });
+
+  document.getElementById('btn-inspector-assign-asset')?.addEventListener('click', async () => {
+    const { setActiveEditTab } = await import('../toolbar.js');
+    setActiveEditTab('assets');
+    setTimeout(() => document.getElementById('assets-catalog-search')?.focus(), 100);
+  });
 }

@@ -6,7 +6,7 @@ import { getStage, getTransformer, requestRender } from '../engine.js';
 import { on } from '../event-bus.js';
 import { mapStore, EVENTS } from '../state/map-store.js';
 import { commitHistory } from '../history.js';
-import { clearSelection, refreshExplorer, openAssetMicroEdit } from '../explorer.js';
+import { clearSelection, refreshExplorer } from '../explorer.js';
 import {
   isNodeLocked,
   setNodeLocked,
@@ -97,15 +97,6 @@ function buildSingleSelectionHtml(node) {
     <button type="button" class="fp-selbar__btn" data-action="send-backward" title="Send Backward" ${locked ? 'disabled' : ''}>
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
     </button>
-    ${
-      isFurniture
-        ? `
-      <button type="button" class="fp-selbar__btn" data-action="configure" title="Configure Layout &amp; OCS Assets">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      </button>
-    `
-        : ''
-    }
     <span class="fp-selbar__sep" aria-hidden="true"></span>
     <button type="button" class="fp-selbar__btn ${locked ? 'is-locked' : ''}" data-action="toggle-lock" title="${locked ? 'Unlock (L)' : 'Lock (L)'}" aria-pressed="${locked ? 'true' : 'false'}">
       ${
@@ -250,10 +241,6 @@ function handleActionClick(action) {
   if (action === 'toggle-lock') {
     setNodeLocked(node, !isNodeLocked(node));
     updateSelectionBar();
-    return;
-  }
-  if (action === 'configure') {
-    openAssetMicroEdit(node);
     return;
   }
 

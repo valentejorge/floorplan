@@ -1,8 +1,7 @@
 /**
  * tools.js — Tool State Machine, Figma-Grade Pan/Marquee Separation & Keyboard Orchestrator
  */
-import { emit } from './event-bus.js';
-import { mapStore, EVENTS } from './state/map-store.js';
+import { mapStore } from './state/map-store.js';
 import {
   getStage,
   getLayerFurniture,
@@ -509,22 +508,19 @@ export function handleStageMouseUp() {
   }
 }
 
-export function handleStageDblClick(e) {
+export function handleStageDblClick() {
   if (isSpacePanning || activeTool === TOOLS.HAND) return;
   if (activeTool === TOOLS.WALL) {
     handleWallDblClick();
     return;
   }
 
+  // Double-clicking a selected item focuses its inline Name field in the Inspector
   if (activeTool === TOOLS.SELECT) {
-    let node = e?.target;
-    if (!node) return;
-    while (node && node.nodeType !== 'Group' && node.nodeType !== 'Stage') {
-      node = node.getParent();
-    }
-    if (node && node.nodeType === 'Group') {
-      const isEditable = !!node.getAttr('assetData') || node.getAttr('entityData')?.layer === 'furniture';
-      if (isEditable) emit(EVENTS.ASSET_EDIT_OPEN, node);
+    const nameInput = document.getElementById('prop-name');
+    if (nameInput) {
+      nameInput.focus();
+      nameInput.select();
     }
   }
 }

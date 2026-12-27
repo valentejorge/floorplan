@@ -181,13 +181,6 @@ export function bindModeToggle() {
       const furniturePanel = document.getElementById('furniture-catalog-panel');
       if (furniturePanel) furniturePanel.style.display = 'none';
 
-      const assetEditModal = document.getElementById('asset-edit-modal');
-      if (assetEditModal) {
-        assetEditModal.classList.remove('visible');
-        assetEditModal.style.display = 'none';
-      }
-      mapStore.setMicroEditNode(null);
-
       const { clearSelection } = await import('./explorer.js');
       clearSelection();
 

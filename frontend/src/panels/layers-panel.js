@@ -7,7 +7,7 @@ import { commitHistory } from '../history.js';
 import { escapeHtml } from '../utils/dom.js';
 import { isNodeLocked, setNodeLocked } from '../tools/selection-tools.js';
 
-function buildActionsMarkup(isFurniture, locked) {
+function buildActionsMarkup(locked) {
   return `
     <div class="fp-layer-actions ${locked ? 'is-locked-visible' : ''}">
       <button type="button" class="fp-layer-btn-lock ${locked ? 'is-locked' : ''}" title="${locked ? 'Unlock Layer' : 'Lock Layer'}">
@@ -17,17 +17,6 @@ function buildActionsMarkup(isFurniture, locked) {
             : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>'
         }
       </button>
-      ${
-        isFurniture
-          ? `
-      <button class="fp-layer-btn-edit" title="Configure Layout">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg>
-      </button>`
-          : ''
-      }
       <button class="fp-layer-btn-up" title="Bring Forward">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="18 15 12 9 6 15"></polyline>
@@ -75,7 +64,6 @@ export function renderLayersTree(layersBody, {
   layerConfig,
   selectedNodeId,
   onSelectNode,
-  onOpenLayoutConfig,
   onRefresh,
 }) {
   if (!layersBody) return;
@@ -114,8 +102,6 @@ export function renderLayersTree(layersBody, {
       const data = node.getAttr('entityData') || node.getAttr('assetData') || {};
       const id = node.id() || 'node_' + Math.random().toString(36).slice(2, 8);
       const displayName = resolveDisplayName(node, data, label);
-      const isFurniture =
-        node.name() === 'furniture' || data.layer === 'furniture' || !!data.assigned_hardware || !!data.layout;
       const locked = isNodeLocked(node);
 
       const item = document.createElement('div');
@@ -124,7 +110,7 @@ export function renderLayersTree(layersBody, {
       item.innerHTML = `
         <div class="fp-explorer__item-icon" style="background-color: ${color}"></div>
         <div class="fp-explorer__item-name" style="flex:1;font-weight:500;">${escapeHtml(displayName)}</div>
-        ${buildActionsMarkup(isFurniture, locked)}
+        ${buildActionsMarkup(locked)}
       `;
 
       const nameEl = item.querySelector('.fp-explorer__item-name');
@@ -214,11 +200,6 @@ export function renderLayersTree(layersBody, {
           node.getLayer()?.batchDraw();
           onRefresh();
           commitHistory();
-          return;
-        }
-        if (e.target.closest('.fp-layer-btn-edit')) {
-          e.stopPropagation();
-          onOpenLayoutConfig(node);
           return;
         }
 

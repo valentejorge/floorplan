@@ -16,15 +16,10 @@ import { mapStore } from './state/map-store.js';
 import { renderHostDetails, renderHostsList } from './panels/hosts-panel.js';
 import { renderLayersTree } from './panels/layers-panel.js';
 import { updatePropertiesPanel } from './panels/properties-panel.js';
-import {
-  assignHardwareToNode as assignHardwareCore,
-  openAssetMicroEdit,
-  renderAssignedHardware,
-  bindLayoutConfigControls,
-} from './panels/layout-config-panel.js';
+import { assignHardwareToNode as assignHardwareCore } from './panels/layout-config-panel.js';
 import { fadeOutFocusHighlights, getWorldBounds } from './utils/focus-highlight.js';
 
-export { renderHostDetails, openAssetMicroEdit, renderAssignedHardware };
+export { renderHostDetails };
 
 const LAYER_CONFIG = [
   { key: 'floor', label: 'Floor Zones', color: '#9ab8a0', getter: getLayerFloor },
@@ -44,7 +39,7 @@ export function onExplorerSelect(cb) {
 }
 
 export function bindExplorerControls() {
-  bindLayoutConfigControls();
+  // Contextual Edit Inspector binds dynamically on selection — no legacy modals to initialize.
 }
 
 export function refreshExplorer() {
@@ -63,7 +58,6 @@ export function refreshExplorer() {
       layerConfig: LAYER_CONFIG,
       selectedNodeId,
       onSelectNode: selectNodeById,
-      onOpenLayoutConfig: openAssetMicroEdit,
       onRefresh: refreshExplorer,
     });
   } else if (layersBody) {
@@ -185,7 +179,7 @@ export function selectNodeById(nodeId) {
       (overlay?.getLayer ? overlay.getLayer() : overlay)?.batchDraw();
     }
 
-    updatePropertiesPanel(node, { onOpenLayoutConfig: openAssetMicroEdit });
+    updatePropertiesPanel(node);
     if (onSelectCallback) onSelectCallback(node);
   }
 
@@ -217,7 +211,7 @@ export function clearSelection() {
   import('./tools/wall-handles.js').then(({ clearWallVertexHandles }) => clearWallVertexHandles());
   getTransformer().nodes([]);
   getTransformer().getLayer()?.batchDraw();
-  updatePropertiesPanel(null, { onOpenLayoutConfig: openAssetMicroEdit });
+  updatePropertiesPanel(null);
 
   ['layers-body', 'explorer-body'].forEach((id) => {
     document
