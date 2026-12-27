@@ -8,7 +8,11 @@ import { notify } from './notify.js';
 import { checkEditMode } from './edit-mode.js';
 import { mapStore } from './state/map-store.js';
 import { escapeHtml } from './utils/dom.js';
-import { formatRelativeContact } from './utils/inventory-health.js';
+import {
+  formatTimestampDisplay,
+  toggleExactTimestampMode,
+  syncTimestampToggleElements,
+} from './utils/inventory-health.js';
 import { computeVisualDiff } from './utils/revision-diff.js';
 import {
   clearDiffOverlay,
@@ -92,8 +96,10 @@ export function renderTimelineList(container, revisions, activeId, { onSelect })
       const visual = computeVisualDiff(rev, prevRev);
       const isLatest = idx === 0;
       const isSelected = Number(rev.id) === Number(activeId);
-      const relTime = formatRelativeContact(rev.created_at);
-      const timeLabel = relTime === 'Never' ? rev.created_at || '' : relTime;
+      const rawTs = rev.created_at_iso || rev.created_at || '';
+      const timeDisplay = formatTimestampDisplay(rawTs);
+      const timeLabel = timeDisplay.label;
+      const timeTitle = timeDisplay.tooltip;
 
       let badgesHtml = '';
       if (visual.isInitial) {
@@ -122,12 +128,21 @@ export function renderTimelineList(container, revisions, activeId, { onSelect })
           <div class="fp-timeline-item__meta">
             <strong>${escapeHtml(rev.user_id)}</strong>
             <span aria-hidden="true">·</span>
-            <time title="${escapeHtml(rev.created_at || '')}">${escapeHtml(timeLabel)}</time>
+            <time class="fp-time-toggle" data-ts="${escapeHtml(rawTs)}" title="${escapeHtml(timeTitle)}">${escapeHtml(timeLabel)}</time>
           </div>
         </button>
       `;
     })
     .join('');
+
+  container.querySelectorAll('.fp-time-toggle').forEach((timeEl) => {
+    timeEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      toggleExactTimestampMode();
+      syncTimestampToggleElements(document);
+    });
+  });
 
   container.querySelectorAll('.fp-timeline-item').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -144,7 +159,7 @@ export function renderChangelogList(container, visualDiff, { onFocusEntry }) {
   if (!container) return;
 
   if (!visualDiff || !Array.isArray(visualDiff.entries) || visualDiff.entries.length === 0) {
-    container.innerHTML = `<div class="fp-nav-empty">No spatial changes in this revision.</div>`;
+    container.innerHTML = `<div class="fp-nav-empty">No recorded changes in this revision.</div>`;
     return;
   }
 
@@ -521,6 +536,7 @@ export function bindHistoryModal() {
         walls: serialized.walls || [],
         doors: serialized.doors || [],
         furniture: serialized.furniture || [],
+        ...(serialized.underlay ? { underlay: serialized.underlay } : {}),
       },
     };
 

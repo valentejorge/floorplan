@@ -333,12 +333,13 @@ export function bindToolsToStage() {
         document.getElementById('btn-save-edit')?.click();
         return;
       }
-      if (key === 'z') {
-        if (e.shiftKey) redo();
+      if (key === 'z' || key === 'y') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (key === 'y' || e.shiftKey) redo();
         else undo();
         clearSelection();
         refreshExplorer();
-        e.preventDefault();
         return;
       }
       if (key === 'd') {

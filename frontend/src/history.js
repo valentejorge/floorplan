@@ -221,19 +221,28 @@ export function serializeMapState() {
   };
 }
 
+let restoreSeq = 0;
+
 function restoreState(state) {
+  const seq = ++restoreSeq;
   isRestoring = true;
   const isEditing = mapStore.isEditMode();
 
-  import('./renderer.js').then(({ loadMapData }) => {
-    loadMapData(state, false);
+  import('./renderer.js')
+    .then(async ({ loadMapData }) => {
+      if (seq !== restoreSeq) return;
+      loadMapData(state, false);
 
-    if (isEditing) {
-      import('./engine.js').then(({ setEngineEditMode }) => {
-        setEngineEditMode(true);
-      });
-    }
-
-    isRestoring = false;
-  });
+      if (isEditing) {
+        const { setEngineEditMode } = await import('./engine.js');
+        if (seq === restoreSeq) {
+          setEngineEditMode(true);
+        }
+      }
+    })
+    .finally(() => {
+      if (seq === restoreSeq) {
+        isRestoring = false;
+      }
+    });
 }

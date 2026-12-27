@@ -145,4 +145,98 @@ describe('computeVisualDiff', () => {
     expect(diff.summary).toEqual({ added: 0, removed: 0, changed: 0, total: 0 });
     expect(diff.entries).toEqual([]);
   });
+
+  it('detects blueprint underlay add, modify, and remove actions', () => {
+    const base = { map_snapshot: { architecture: { floor_zones: [], walls: [], furniture: [] } } };
+    const withUnderlay = {
+      map_snapshot: {
+        architecture: {
+          floor_zones: [],
+          walls: [],
+          furniture: [],
+          underlay: {
+            src: 'data:image/png;base64,AAA=',
+            name: 'hq-floor1.png',
+            x: 10,
+            y: 20,
+            scale: 1,
+            opacity: 0.35,
+            visible: true,
+            locked: true,
+          },
+        },
+      },
+    };
+    const modifiedUnderlay = {
+      map_snapshot: {
+        architecture: {
+          floor_zones: [],
+          walls: [],
+          furniture: [],
+          underlay: {
+            src: 'data:image/png;base64,AAA=',
+            name: 'hq-floor1.png',
+            x: 80,
+            y: 20,
+            scale: 1.5,
+            opacity: 0.6,
+            visible: false,
+            locked: true,
+          },
+        },
+      },
+    };
+
+    const added = computeVisualDiff(withUnderlay, base);
+    expect(added.summary).toEqual({ added: 1, removed: 0, changed: 0, total: 1 });
+    expect(added.entries[0]).toMatchObject({ kind: 'underlay', status: 'added', label: 'hq-floor1.png' });
+
+    const changed = computeVisualDiff(modifiedUnderlay, withUnderlay);
+    expect(changed.summary).toEqual({ added: 0, removed: 0, changed: 1, total: 1 });
+    expect(changed.entries[0].detail).toContain('Repositioned');
+    expect(changed.entries[0].detail).toContain('Scale 100% → 150%');
+    expect(changed.entries[0].detail).toContain('Opacity 35% → 60%');
+    expect(changed.entries[0].detail).toContain('Hidden');
+
+    const removed = computeVisualDiff(base, modifiedUnderlay);
+    expect(removed.summary).toEqual({ added: 0, removed: 1, changed: 0, total: 1 });
+    expect(removed.entries[0]).toMatchObject({ kind: 'underlay', status: 'removed', label: 'hq-floor1.png' });
+  });
+
+  it('detects layer renames, zone opacity/scale changes, and lock toggles', () => {
+    const before = {
+      map_snapshot: {
+        architecture: {
+          floor_zones: [{ id: 'z1', name: 'Carpet', x: 0, y: 0, width: 200, height: 100, scaleX: 1, scaleY: 1, opacity: 0.4, fill: '#9ab8a0' }],
+          walls: [{ id: 'w1', name: 'Outer Wall', points: [0, 0, 200, 0], wallType: 'exterior', locked: false }],
+          furniture: [{ id: 'f1', name: 'Old Desk', type: 'desk_straight', x: 50, y: 50, rotation: 0, locked: false }],
+        },
+      },
+    };
+    const after = {
+      map_snapshot: {
+        architecture: {
+          floor_zones: [{ id: 'z1', name: 'Finance Carpet', x: 0, y: 0, width: 200, height: 100, scaleX: 1.5, scaleY: 1, opacity: 0.7, fill: '#9ab8a0' }],
+          walls: [{ id: 'w1', name: 'Perimeter Wall', points: [0, 0, 200, 0], wallType: 'exterior', locked: true }],
+          furniture: [{ id: 'f1', name: 'CFO Desk', type: 'desk_straight', x: 50, y: 50, rotation: 0, locked: true }],
+        },
+      },
+    };
+
+    const diff = computeVisualDiff(after, before);
+    expect(diff.summary).toEqual({ added: 0, removed: 0, changed: 3, total: 3 });
+
+    const zoneEntry = diff.entries.find((e) => e.id === 'z1');
+    expect(zoneEntry.detail).toContain('Resized');
+    expect(zoneEntry.detail).toContain('Opacity 40% → 70%');
+    expect(zoneEntry.detail).toContain('Renamed');
+
+    const wallEntry = diff.entries.find((e) => e.id === 'w1');
+    expect(wallEntry.detail).toContain('Renamed');
+    expect(wallEntry.detail).toContain('Locked');
+
+    const furnEntry = diff.entries.find((e) => e.id === 'f1');
+    expect(furnEntry.detail).toContain('Renamed');
+    expect(furnEntry.detail).toContain('Locked');
+  });
 });

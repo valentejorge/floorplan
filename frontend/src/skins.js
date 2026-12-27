@@ -8,6 +8,8 @@
  * - Unique gradient IDs per SVG so inline sidebar cards never collide
  */
 
+import { buildDeviceSvgMap } from './device-catalog.js';
+
 export const SVG_ARCH = {
   // Real 1px = 1cm scale: 80cm interior/office door leaf + 5px jamb margins (90x90)
   door: `<svg xmlns="http://www.w3.org/2000/svg" width="90" height="90" viewBox="0 0 90 90">
@@ -131,19 +133,19 @@ export const SVG_TABLES = {
     <rect x="13" y="4" width="38" height="9" rx="4.5" fill="#94a3b8" opacity="0.55"/>
   </svg>`,
 
-  sofa_l: `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="140" viewBox="0 0 180 140">
+  sofa_l: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="160" viewBox="0 0 200 160">
     <defs><linearGradient id="sk-sfl" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#eef2f6"/></linearGradient></defs>
-    <!-- Clean architectural L-frame -->
-    <path d="M10,1 H170 A9,9 0 0,1 179,10 V51 A9,9 0 0,1 170,60 H60 V130 A9,9 0 0,1 51,139 H10 A9,9 0 0,1 1,130 V10 A9,9 0 0,1 10,1 Z" fill="#cbd5e1"/>
+    <!-- Clean architectural L-frame (200x160 = 40cm grid parity) -->
+    <path d="M10,1 H190 A9,9 0 0,1 199,10 V51 A9,9 0 0,1 190,60 H60 V150 A9,9 0 0,1 51,159 H10 A9,9 0 0,1 1,150 V10 A9,9 0 0,1 10,1 Z" fill="#cbd5e1"/>
     <!-- North & West continuous slim backrest bolsters -->
-    <rect x="14" y="3" width="154" height="9" rx="4.5" fill="#94a3b8" opacity="0.55"/>
-    <rect x="3" y="14" width="9" height="114" rx="4.5" fill="#94a3b8" opacity="0.55"/>
+    <rect x="14" y="3" width="174" height="9" rx="4.5" fill="#94a3b8" opacity="0.55"/>
+    <rect x="3" y="14" width="9" height="134" rx="4.5" fill="#94a3b8" opacity="0.55"/>
     <!-- Crisp modular seat cushions with uniform 3px seams -->
     <rect x="14" y="14" width="44" height="44" rx="5" fill="url(#sk-sfl)"/>
-    <rect x="61" y="14" width="52" height="44" rx="5" fill="url(#sk-sfl)"/>
-    <rect x="116" y="14" width="52" height="44" rx="5" fill="url(#sk-sfl)"/>
-    <rect x="14" y="61" width="44" height="33" rx="5" fill="url(#sk-sfl)"/>
-    <rect x="14" y="97" width="44" height="31" rx="5" fill="url(#sk-sfl)"/>
+    <rect x="61" y="14" width="62" height="44" rx="5" fill="url(#sk-sfl)"/>
+    <rect x="126" y="14" width="62" height="44" rx="5" fill="url(#sk-sfl)"/>
+    <rect x="14" y="61" width="44" height="42" rx="5" fill="url(#sk-sfl)"/>
+    <rect x="14" y="106" width="44" height="42" rx="5" fill="url(#sk-sfl)"/>
   </svg>`,
 
   cabinet: `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="44" viewBox="0 0 100 44">
@@ -256,81 +258,7 @@ export const SVG_CHAIRS = {
   none: ``,
 };
 
-export const SVG_DEVICES = {
-  desktop_single: `<svg xmlns="http://www.w3.org/2000/svg" width="56" height="36" viewBox="0 0 56 36">
-    <rect x="6" y="3" width="44" height="9" rx="3" fill="#1e293b"/>
-    <rect x="25" y="12" width="6" height="5" fill="#475569"/>
-    <rect x="20" y="17" width="16" height="3.5" rx="1.75" fill="#64748b"/>
-    <rect x="10" y="24" width="34" height="11" rx="2.5" fill="#e2e8f0"/>
-    <rect x="47" y="25.5" width="7" height="9" rx="3.5" fill="#cbd5e1"/>
-  </svg>`,
-
-  desktop_dual: `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="46" viewBox="0 0 100 46">
-    <g transform="translate(3, 6) rotate(-10 22 5)">
-      <rect x="0" y="0" width="44" height="9" rx="3" fill="#1e293b"/>
-      <rect x="19" y="9" width="6" height="5" fill="#475569"/>
-      <rect x="14" y="14" width="16" height="3.5" rx="1.75" fill="#64748b"/>
-    </g>
-    <g transform="translate(53, 6) rotate(10 22 5)">
-      <rect x="0" y="0" width="44" height="9" rx="3" fill="#1e293b"/>
-      <rect x="19" y="9" width="6" height="5" fill="#475569"/>
-      <rect x="14" y="14" width="16" height="3.5" rx="1.75" fill="#64748b"/>
-    </g>
-    <rect x="31" y="32" width="35" height="11" rx="2.5" fill="#e2e8f0"/>
-    <rect x="70" y="33.5" width="7" height="9" rx="3.5" fill="#cbd5e1"/>
-  </svg>`,
-
-  laptop: `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="36" viewBox="0 0 48 36">
-    <rect x="1" y="1" width="46" height="22" rx="4" fill="#64748b"/>
-    <rect x="3.5" y="3.5" width="41" height="17" rx="2" fill="#1e293b"/>
-    <rect x="1" y="23.5" width="46" height="11.5" rx="3.5" fill="#cbd5e1"/>
-    <rect x="18" y="26.5" width="12" height="5" rx="1.5" fill="#94a3b8"/>
-  </svg>`,
-
-  macbook: `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="36" viewBox="0 0 48 36">
-    <rect x="1" y="1" width="46" height="22" rx="4" fill="#cbd5e1"/>
-    <rect x="3.5" y="3.5" width="41" height="17" rx="2" fill="#1e293b"/>
-    <rect x="1" y="23.5" width="46" height="11.5" rx="3.5" fill="#e2e8f0"/>
-    <rect x="18" y="26.5" width="12" height="5" rx="1.5" fill="#cbd5e1"/>
-  </svg>`,
-
-  server_unit: `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="26" viewBox="0 0 80 26">
-    <rect x="1" y="1" width="78" height="24" rx="4" fill="#e2e8f0"/>
-    <circle cx="12" cy="13" r="3.5" fill="#10b981"/>
-    <circle cx="23" cy="13" r="3.5" fill="#10b981"/>
-    <rect x="36" y="8" width="35" height="10" rx="3" fill="#475569"/>
-  </svg>`,
-
-  switch_unit: `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="20" viewBox="0 0 80 20">
-    <rect x="1" y="1" width="78" height="18" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
-    <circle cx="14" cy="10" r="2.8" fill="#10b981"/>
-    <circle cx="24" cy="10" r="2.8" fill="#10b981"/>
-    <circle cx="34" cy="10" r="2.8" fill="#10b981"/>
-    <circle cx="44" cy="10" r="2.8" fill="#f59e0b"/>
-    <circle cx="54" cy="10" r="2.8" fill="#cbd5e1"/>
-    <circle cx="64" cy="10" r="2.8" fill="#cbd5e1"/>
-  </svg>`,
-
-  printer_unit: `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="36" viewBox="0 0 48 36">
-    <rect x="7" y="1" width="34" height="11" rx="3" fill="#f8fafc"/>
-    <rect x="1" y="11" width="46" height="20" rx="5" fill="#cbd5e1"/>
-    <rect x="10" y="30" width="28" height="5" rx="1.5" fill="#ffffff"/>
-    <circle cx="38" cy="17" r="2.2" fill="#38bdf8"/>
-  </svg>`,
-
-  monitor_wall: `<svg xmlns="http://www.w3.org/2000/svg" width="70" height="14" viewBox="0 0 70 14">
-    <rect x="1" y="2" width="68" height="10" rx="3.5" fill="#1e293b"/>
-    <rect x="5" y="8.5" width="60" height="1.8" rx="0.9" fill="#475569"/>
-  </svg>`,
-
-  conference_phone: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-    <circle cx="12" cy="12" r="10.5" fill="#334155"/>
-    <circle cx="12" cy="12" r="4.5" fill="#1e293b"/>
-    <circle cx="12" cy="12" r="2" fill="#38bdf8"/>
-  </svg>`,
-
-  none: ``,
-};
+export const SVG_DEVICES = buildDeviceSvgMap();
 
 const ALL_SVGS = { ...SVG_ARCH, ...SVG_TABLES, ...SVG_CHAIRS, ...SVG_DEVICES };
 

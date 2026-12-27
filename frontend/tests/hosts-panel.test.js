@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { renderHostDetails } from '../src/panels/hosts-panel.js';
+import { setExactTimestampMode } from '../src/utils/inventory-health.js';
 
 describe('panels/hosts-panel renderHostDetails', () => {
   let panel;
 
   beforeEach(() => {
+    setExactTimestampMode(false);
     document.body.innerHTML = '<div id="properties-panel"></div>';
     panel = document.getElementById('properties-panel');
   });
@@ -48,5 +50,14 @@ describe('panels/hosts-panel renderHostDetails', () => {
     expect(link.classList.contains('fp-btn--sm')).toBe(true);
     expect(link.textContent).toContain('View in OCS Inventory');
     expect(link.querySelector('.fp-btn-external-arrow')).not.toBeNull();
+
+    // Clicking Last Contact toggles between relative and exact timestamp
+    const timeBtn = panel.querySelector('.fp-time-toggle');
+    expect(timeBtn).not.toBeNull();
+    expect(timeBtn.textContent).toBe('2h ago');
+    timeBtn.click();
+    expect(timeBtn.textContent).toMatch(/\d{4}/);
+    timeBtn.click();
+    expect(timeBtn.textContent).toBe('2h ago');
   });
 });

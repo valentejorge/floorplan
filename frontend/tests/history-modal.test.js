@@ -6,12 +6,14 @@ import {
   renderChangelogList,
 } from '../src/history-modal.js';
 import { computeVisualDiff } from '../src/utils/revision-diff.js';
+import { setExactTimestampMode } from '../src/utils/inventory-health.js';
 
 describe('history-modal (Time Travel)', () => {
   let timeline;
   let changelog;
 
   beforeEach(() => {
+    setExactTimestampMode(false);
     document.body.innerHTML = `
       <div id="history-timeline-list"></div>
       <div id="history-changelog-list"></div>
@@ -133,5 +135,45 @@ describe('history-modal (Time Travel)', () => {
     btn.click();
     expect(onFocusEntry).toHaveBeenCalledTimes(1);
     expect(onFocusEntry.mock.calls[0][0].center).toEqual({ x: 250, y: 120 });
+  });
+
+  it('toggles all timeline timestamps between relative and exact date on click without selecting revision', () => {
+    const onSelect = vi.fn();
+    const tenMinsAgoIso = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const revisions = [
+      {
+        id: 21,
+        user_id: 'admin',
+        created_at: '2026-12-27 18:00:00',
+        created_at_iso: tenMinsAgoIso,
+        map_snapshot: { architecture: { walls: [], floor_zones: [], furniture: [] } },
+      },
+      {
+        id: 20,
+        user_id: 'admin',
+        created_at: '2026-12-27 17:00:00',
+        created_at_iso: new Date(Date.now() - 70 * 60 * 1000).toISOString(),
+        map_snapshot: { architecture: { walls: [], floor_zones: [], furniture: [] } },
+      },
+    ];
+
+    renderTimelineList(timeline, revisions, 21, { onSelect });
+    const timeEls = timeline.querySelectorAll('.fp-time-toggle');
+    expect(timeEls).toHaveLength(2);
+    expect(timeEls[0].textContent).toBe('10m ago');
+    expect(timeEls[1].textContent).toBe('1h ago');
+
+    // Clicking the timestamp toggles both items to exact date/time without triggering onSelect
+    timeEls[0].click();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(timeEls[0].textContent).not.toBe('10m ago');
+    expect(timeEls[0].textContent).toMatch(/\d{4}/);
+    expect(timeEls[1].textContent).toMatch(/\d{4}/);
+
+    // Clicking again switches back to relative
+    timeEls[1].click();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(timeEls[0].textContent).toBe('10m ago');
+    expect(timeEls[1].textContent).toBe('1h ago');
   });
 });

@@ -14,6 +14,7 @@ class MapEngine
     private const MAX_CANVAS_DIMENSION = 20000;
 
     private PDO $pdo;
+    private bool $lastSaveCreatedRevision = true;
 
     public function __construct(PDO $pdo)
     {
@@ -129,6 +130,7 @@ class MapEngine
                    ANY_VALUE(h.DESCRIPTION) as description,
                    ANY_VALUE(h.USERID) as username,
                    ANY_VALUE(h.LASTCOME) as last_come,
+                   ANY_VALUE(UNIX_TIMESTAMP(h.LASTCOME)) as last_come_unix,
                    ANY_VALUE(h.LASTDATE) as last_date
             FROM plugin_floorplan_assets a
             LEFT JOIN hardware h ON a.hardware_id = h.ID
@@ -152,6 +154,7 @@ class MapEngine
                 'description' => $row['description'],
                 'username' => $row['username'],
                 'last_come' => $row['last_come'],
+                'last_come_iso' => self::formatUnixIso($row['last_come_unix']),
                 'last_date' => $row['last_date'],
             ];
             $assets[] = $item;
@@ -182,6 +185,7 @@ class MapEngine
                            ANY_VALUE(h.DESCRIPTION) as description,
                            ANY_VALUE(h.USERID) as username,
                            ANY_VALUE(h.LASTCOME) as last_come,
+                           ANY_VALUE(UNIX_TIMESTAMP(h.LASTCOME)) as last_come_unix,
                            ANY_VALUE(h.LASTDATE) as last_date
                     FROM hardware h
                     LEFT JOIN networks n ON n.HARDWARE_ID = h.ID
@@ -199,6 +203,7 @@ class MapEngine
                         'description' => $row['description'],
                         'username' => $row['username'],
                         'last_come' => $row['last_come'],
+                        'last_come_iso' => self::formatUnixIso($row['last_come_unix']),
                         'last_date' => $row['last_date'],
                     ];
                 }
@@ -219,6 +224,7 @@ class MapEngine
                                 'description' => $live['description'] ?? ($base['description'] ?? null),
                                 'username' => $live['username'] ?? ($base['username'] ?? null),
                                 'last_come' => $live['last_come'],
+                                'last_come_iso' => $live['last_come_iso'],
                                 'last_date' => $live['last_date'],
                             ]);
                         }
@@ -348,20 +354,38 @@ class MapEngine
                 }
             }
 
-            // 3. Record immutable audit revision snapshot
-            $snapshotJson = json_encode([
+            // 3. Record immutable audit revision snapshot (skip duplicate identical snapshots)
+            $snapshotData = [
                 'canvas_width' => $width,
                 'canvas_height' => $height,
                 'architecture' => $architecture,
                 'assets' => $normalizedAssets,
-            ], JSON_UNESCAPED_UNICODE);
+            ];
 
-            $revStmt = $this->pdo->prepare('
-                INSERT INTO plugin_floorplan_revisions (room_id, user_id, map_snapshot)
-                VALUES (?, ?, ?)
-            ');
-            $revStmt->execute([$roomId, $auditUser, $snapshotJson]);
-            $revisionId = (int) $this->pdo->lastInsertId();
+            $latestStmt = $this->pdo->prepare(
+                'SELECT id, map_snapshot FROM plugin_floorplan_revisions WHERE room_id = ? ORDER BY id DESC LIMIT 1'
+            );
+            $latestStmt->execute([$roomId]);
+            $latestRow = $latestStmt->fetch();
+
+            $latestSnapshot = $latestRow ? json_decode((string) $latestRow['map_snapshot'], true) : null;
+            if (
+                $latestRow
+                && is_array($latestSnapshot)
+                && self::canonicalizeSnapshot($latestSnapshot) === self::canonicalizeSnapshot($snapshotData)
+            ) {
+                $this->lastSaveCreatedRevision = false;
+                $revisionId = (int) $latestRow['id'];
+            } else {
+                $snapshotJson = json_encode($snapshotData, JSON_UNESCAPED_UNICODE);
+                $revStmt = $this->pdo->prepare('
+                    INSERT INTO plugin_floorplan_revisions (room_id, user_id, map_snapshot)
+                    VALUES (?, ?, ?)
+                ');
+                $revStmt->execute([$roomId, $auditUser, $snapshotJson]);
+                $this->lastSaveCreatedRevision = true;
+                $revisionId = (int) $this->pdo->lastInsertId();
+            }
 
             $this->pdo->commit();
             return $revisionId;
@@ -369,6 +393,75 @@ class MapEngine
             $this->pdo->rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Returns whether the most recent `saveRoom()` call recorded a new audit revision
+     * or deduplicated an unchanged snapshot.
+     */
+    public function didLastSaveCreateRevision(): bool
+    {
+        return $this->lastSaveCreatedRevision;
+    }
+
+    /**
+     * Formats a MySQL `UNIX_TIMESTAMP(...)` value into a UTC ISO-8601 string (`...Z`)
+     * so browsers convert timestamps accurately regardless of server timezone.
+     *
+     * @param mixed $unixVal
+     */
+    private static function formatUnixIso($unixVal): ?string
+    {
+        if ($unixVal === null || $unixVal === '' || !is_numeric($unixVal)) {
+            return null;
+        }
+        $ts = (int) $unixVal;
+        if ($ts <= 0) {
+            return null;
+        }
+        return gmdate('Y-m-d\TH:i:s\Z', $ts);
+    }
+
+    /**
+     * Produces a deterministic canonical JSON string for snapshot deduplication,
+     * stripping volatile thumbnail markers and normalizing associative key order.
+     *
+     * @param array<string, mixed> $snapshot
+     */
+    private static function canonicalizeSnapshot(array $snapshot): string
+    {
+        $arch = is_array($snapshot['architecture'] ?? null) ? $snapshot['architecture'] : [];
+        unset($arch['thumbnail_markers']);
+
+        $normalized = [
+            'canvas_width' => (int) ($snapshot['canvas_width'] ?? 1200),
+            'canvas_height' => (int) ($snapshot['canvas_height'] ?? 800),
+            'architecture' => self::sortKeysRecursive($arch),
+            'assets' => self::sortKeysRecursive(is_array($snapshot['assets'] ?? null) ? $snapshot['assets'] : []),
+        ];
+
+        return (string) json_encode($normalized, JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * Recursively sorts associative array keys while preserving list element order.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    private static function sortKeysRecursive($value)
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        if (array_is_list($value)) {
+            return array_map([self::class, 'sortKeysRecursive'], $value);
+        }
+        ksort($value);
+        foreach ($value as $k => $v) {
+            $value[$k] = self::sortKeysRecursive($v);
+        }
+        return $value;
     }
 
     /**
@@ -414,13 +507,13 @@ class MapEngine
     /**
      * Fetch audit revisions for a room, newest first.
      *
-     * @return array<int, array{id: int, room_id: int, user_id: string, created_at: string, map_snapshot: array<string, mixed>}>
+     * @return array<int, array{id: int, room_id: int, user_id: string, created_at: string, created_at_iso: ?string, map_snapshot: array<string, mixed>}>
      */
     public function getRevisions(int $roomId, int $limit = 50): array
     {
         $safeLimit = max(1, min($limit, 200));
         $stmt = $this->pdo->prepare(
-            "SELECT id, room_id, user_id, created_at, map_snapshot
+            "SELECT id, room_id, user_id, created_at, UNIX_TIMESTAMP(created_at) AS created_at_unix, map_snapshot
              FROM plugin_floorplan_revisions
              WHERE room_id = ?
              ORDER BY id DESC
@@ -436,6 +529,7 @@ class MapEngine
                 'room_id' => (int) $row['room_id'],
                 'user_id' => (string) $row['user_id'],
                 'created_at' => (string) $row['created_at'],
+                'created_at_iso' => self::formatUnixIso($row['created_at_unix']),
                 'map_snapshot' => is_array($decoded) ? $decoded : [],
             ];
         }
@@ -575,6 +669,7 @@ class MapEngine
                    MAX(n.MACADDR) as mac,
                    MAX(h.USERID) as username,
                    MAX(h.LASTCOME) as last_come,
+                   MAX(UNIX_TIMESTAMP(h.LASTCOME)) as last_come_unix,
                    MAX(h.LASTDATE) as last_date
             FROM hardware h
             LEFT JOIN plugin_floorplan_assets a ON h.ID = a.hardware_id
@@ -594,6 +689,7 @@ class MapEngine
                 'mac' => $row['mac'],
                 'username' => $row['username'],
                 'last_come' => $row['last_come'],
+                'last_come_iso' => self::formatUnixIso($row['last_come_unix']),
                 'last_date' => $row['last_date'],
             ];
         }

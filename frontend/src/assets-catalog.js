@@ -289,7 +289,7 @@ export function renderAssetsCatalog(filter = '') {
     item.draggable = true;
     item.dataset.hwId = String(asset.hardware_id);
 
-    const health = computeInventoryHealth(asset.last_come);
+    const health = computeInventoryHealth(asset.last_come_iso || asset.last_come);
     const dotColor = health.color;
     const rightBadge = asset._sessionReleased
       ? '<span class="fp-asset-session-badge" title="Unassigned in this edit session">Unassigned</span>'

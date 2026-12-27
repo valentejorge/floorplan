@@ -18,8 +18,20 @@ import {
   findNearestWallVertex,
   computeSegmentMetrics,
   findNearestWallSnap,
+  findNearestWallMountSnap,
   insertWallVertex,
 } from './arch-geometry.js';
+
+/**
+ * Exact mounting specifications for wall-mounted CAD fixtures (in 1px = 1cm units).
+ * - `backOffset`: distance from SVG center to its visible back edge
+ * - `angleOffset`: degrees to align the SVG's local back edge with local -Y
+ */
+export const WALL_MOUNTED_SPECS = {
+  tv_wall: { backOffset: 5, angleOffset: 0 },
+  whiteboard: { backOffset: 5, angleOffset: 0 },
+  ac_unit: { backOffset: 24, angleOffset: 90 },
+};
 
 let handlesGroup = null;
 let hudGroup = null;
@@ -43,6 +55,7 @@ export function collectSceneWalls(excludeWallId = null) {
       y: child.y(),
       scaleX: child.scaleX(),
       scaleY: child.scaleY(),
+      strokeWidth: typeof child.strokeWidth === 'function' ? child.strokeWidth() : 10,
       points: child.points(),
     });
   });
@@ -163,14 +176,33 @@ export function isWallOpeningNode(node) {
 }
 
 /**
- * Snaps a Door or Window node onto the nearest wall segment and rotates it to match the wall angle.
+ * Returns true if a furniture type is a wall-mounted fixture (TV, Whiteboard, AC Unit).
+ */
+export function isWallMountedType(type) {
+  return Boolean(type && Object.prototype.hasOwnProperty.call(WALL_MOUNTED_SPECS, type));
+}
+
+/**
+ * Returns true if the Konva node is a wall-mounted fixture that snaps flush against walls.
+ */
+export function isWallMountedNode(node) {
+  if (!node) return false;
+  const type = node.getAttr('entityType') || node.getAttr('entityData')?.type || '';
+  return isWallMountedType(type);
+}
+
+/**
+ * Snaps a Door/Window onto a wall centerline OR a wall-mounted fixture (TV, Whiteboard, AC)
+ * flush against the nearest wall's inner face, rotating automatically to match the wall.
  *
  * @param {import('konva').Node} node
  * @param {boolean} [showRing=true]
  * @returns {boolean} true if snapped to a wall
  */
 export function applyDoorWallSnap(node, showRing = true) {
-  if (!node || !isWallOpeningNode(node)) return false;
+  const isOpening = isWallOpeningNode(node);
+  const isMounted = isWallMountedNode(node);
+  if (!node || (!isOpening && !isMounted)) return false;
   if (!mapStore.isEffectiveSnapEnabled()) {
     clearArchHud();
     return false;
@@ -179,7 +211,20 @@ export function applyDoorWallSnap(node, showRing = true) {
   const walls = collectSceneWalls();
   const pointer = showRing ? getRelativePointerPosition() : null;
   const probe = pointer && (pointer.x !== 0 || pointer.y !== 0) ? pointer : { x: node.x(), y: node.y() };
-  const snap = findNearestWallSnap(probe, walls, 36);
+
+  let snap;
+  if (isOpening) {
+    snap = findNearestWallSnap(probe, walls, 36);
+  } else {
+    const type = node.getAttr('entityType') || node.getAttr('entityData')?.type || '';
+    const spec = WALL_MOUNTED_SPECS[type];
+    snap = findNearestWallMountSnap(probe, walls, {
+      backOffset: spec.backOffset,
+      angleOffset: spec.angleOffset,
+      maxDistance: 48,
+    });
+  }
+
   if (!snap) {
     clearArchHud();
     return false;

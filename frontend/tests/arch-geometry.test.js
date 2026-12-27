@@ -5,6 +5,7 @@ import {
   computeSegmentMetrics,
   projectPointToSegment,
   findNearestWallSnap,
+  findNearestWallMountSnap,
   insertWallVertex,
 } from '../src/tools/arch-geometry.js';
 
@@ -83,5 +84,28 @@ describe('tools/arch-geometry', () => {
     expect(insertWallVertex([0, 0, 200, 0, 200, 100], 0, 100, 0)).toEqual([
       0, 0, 100, 0, 200, 0, 200, 100,
     ]);
+  });
+
+  it('snaps wall-mounted fixtures (TV/Whiteboard/AC) flush to inner wall faces on all 4 sides', () => {
+    // Clockwise room box: top y=100, right x=500, bottom y=400, left x=100 (exterior strokeWidth=10 -> half=5)
+    const walls = [
+      { id: 'room', strokeWidth: 10, points: [100, 100, 500, 100, 500, 400, 100, 400, 100, 100] },
+    ];
+
+    // TV/Whiteboard (backOffset=5, angleOffset=0): total offset = 5 + 5 = 10px from wall centerline
+    expect(findNearestWallMountSnap({ x: 300, y: 120 }, walls, { backOffset: 5, angleOffset: 0 }))
+      .toMatchObject({ x: 300, y: 110, angleDeg: 0 });
+    expect(findNearestWallMountSnap({ x: 300, y: 380 }, walls, { backOffset: 5, angleOffset: 0 }))
+      .toMatchObject({ x: 300, y: 390, angleDeg: 180 });
+    expect(findNearestWallMountSnap({ x: 120, y: 250 }, walls, { backOffset: 5, angleOffset: 0 }))
+      .toMatchObject({ x: 110, y: 250, angleDeg: 270 });
+    expect(findNearestWallMountSnap({ x: 480, y: 250 }, walls, { backOffset: 5, angleOffset: 0 }))
+      .toMatchObject({ x: 490, y: 250, angleDeg: 90 });
+
+    // AC unit (backOffset=24, angleOffset=90): total offset = 5 + 24 = 29px from exterior wall centerline
+    expect(findNearestWallMountSnap({ x: 130, y: 250 }, walls, { backOffset: 24, angleOffset: 90 }))
+      .toMatchObject({ x: 129, y: 250, angleDeg: 0 });
+    expect(findNearestWallMountSnap({ x: 300, y: 130 }, walls, { backOffset: 24, angleOffset: 90 }))
+      .toMatchObject({ x: 300, y: 129, angleDeg: 90 });
   });
 });

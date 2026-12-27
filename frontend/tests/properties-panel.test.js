@@ -124,4 +124,78 @@ describe('panels/properties-panel contextual Edit Inspector', () => {
     dismissEditInspector();
     expect(panel.classList.contains('is-inspector-open')).toBe(false);
   });
+
+  it('normalizes legacy macbook device to Laptop and enables tabletop device setup on meeting tables', () => {
+    const legacyDesk = makeMockNode({
+      id: 'desk-legacy',
+      entityData: {
+        id: 'desk-legacy',
+        name: 'Legacy Mac Desk',
+        type: 'desk_l',
+        layer: 'furniture',
+        layout: { table: 'desk_l', device: 'macbook', chair: 'executive_chair' },
+      },
+    });
+
+    updatePropertiesPanel(legacyDesk);
+    const panel = document.getElementById('properties-panel');
+    const deviceSelect = panel.querySelector('#prop-workstation-device');
+    expect(deviceSelect.value).toBe('laptop');
+    expect(deviceSelect.querySelector('.fp-cselect__value')?.textContent).toBe('Laptop');
+    expect(panel.textContent).not.toContain('MacBook');
+
+    const meetingTable = makeMockNode({
+      id: 'meeting-1',
+      entityData: {
+        id: 'meeting-1',
+        name: 'War Room Table',
+        type: 'meeting_table',
+        layer: 'furniture',
+        layout: { table: 'meeting_table', device: 'conference_phone', chair: 'none' },
+      },
+    });
+
+    updatePropertiesPanel(meetingTable);
+    const meetingDevice = panel.querySelector('#prop-workstation-device');
+    expect(meetingDevice).not.toBeNull();
+    expect(meetingDevice.value).toBe('conference_phone');
+    expect(panel.querySelector('#prop-workstation-chair')).toBeNull();
+  });
+
+  it('flips furniture horizontally via the Inspector Flip button while keeping labels un-mirrored', () => {
+    let sx = 1;
+    let labelScale = { x: 1, y: 1 };
+    let labelRot = 0;
+    const mockLabel = {
+      scaleY: () => labelScale.y,
+      rotation: (v) => (v !== undefined ? (labelRot = v) : labelRot),
+      scale: (v) => (v !== undefined ? (labelScale = v) : labelScale),
+    };
+    const sofa = {
+      ...makeMockNode({
+        id: 'sofa-l-1',
+        rotation: 90,
+        entityData: { id: 'sofa-l-1', name: 'Corner Sofa', type: 'sofa_l', layer: 'furniture' },
+      }),
+      scaleX: (v) => (v !== undefined ? (sx = v) : sx),
+      findOne: (sel) => (sel === '.asset-label-group' ? mockLabel : null),
+    };
+
+    updatePropertiesPanel(sofa);
+    const flipBtn = document.querySelector('#prop-flip-h');
+    expect(flipBtn).not.toBeNull();
+    expect(flipBtn.classList.contains('is-active')).toBe(false);
+
+    flipBtn.click();
+    expect(sx).toBe(-1);
+    expect(flipBtn.classList.contains('is-active')).toBe(true);
+    expect(labelScale.x).toBe(-1);
+    expect(labelRot).toBe(90);
+
+    flipBtn.click();
+    expect(sx).toBe(1);
+    expect(flipBtn.classList.contains('is-active')).toBe(false);
+    expect(labelScale.x).toBe(1);
+    expect(labelRot).toBe(-90);
+  });
 });

@@ -1,7 +1,11 @@
 import { notify } from './notify.js';
-import { refreshExplorer, renderHostDetails } from './explorer.js';
+import { refreshExplorer, renderHostDetails, clearSelection } from './explorer.js';
 import { on } from './event-bus.js';
 import { mapStore, EVENTS } from './state/map-store.js';
+import { zoomFit, setEngineEditMode, captureThumbnailWithMarkers } from './engine.js';
+import { setActiveTool } from './tools.js';
+import { serializeMapState, resetHistory, markHistorySaved } from './history.js';
+import { loadMapData, currentRoomData } from './renderer.js';
 
 export function checkEditMode() {
   return new Promise((resolve) => {
@@ -86,14 +90,19 @@ export function bindModeToggle() {
 
   async function setMode(mode) {
     if (mode === 'edit') {
-      const { exitTimeTravel } = await import('./history-modal.js');
-      await exitTimeTravel();
+      // Only await Time Travel exit when Time Travel is actually open; otherwise enter
+      // Edit Mode 100% synchronously in the click frame for zero-latency GPU animation launch.
+      if (layout.classList.contains('is-history')) {
+        const { exitTimeTravel } = await import('./history-modal.js');
+        await exitTimeTravel();
+      }
 
-      const { serializeMapState, resetHistory } = await import('./history.js');
       preEditState = serializeMapState();
       // Anchor Undo/Redo cleanly to the current room's pre-edit state so Ctrl+Z never jumps to a previous room
       resetHistory(preEditState);
 
+      // Clear any View Mode selection synchronously BEFORE toggling layout so no selection ring tweens during zoomFit
+      clearSelection(false);
       layout.classList.add('is-editing');
       mapStore.setEditMode(true);
       const panelTitle = document.getElementById('right-panel-title');
@@ -102,13 +111,18 @@ export function bindModeToggle() {
       btnCancel.style.display = 'flex';
       btnSave.style.display = 'flex';
 
-      refreshExplorer();
+      setEngineEditMode(true);
+      zoomFit(true);
       notify('Edit Mode activated.', 'warning');
-    } else {
-      if (mode === 'save') {
+      return;
+    }
+
+    const wasDirtyOnExit = mapStore.isDirty();
+    if (mode === 'save') {
+      if (!mapStore.isDirty()) {
+        notify('No changes to save.', 'info');
+      } else {
         try {
-          const { serializeMapState, markHistorySaved } = await import('./history.js');
-          const { currentRoomData } = await import('./renderer.js');
           const roomData = mapStore.getRoomData() || currentRoomData;
 
           if (!roomData || !roomData.id) {
@@ -116,7 +130,6 @@ export function bindModeToggle() {
           }
 
           const state = serializeMapState();
-          const { captureThumbnailWithMarkers } = await import('./engine.js');
           const { dataUrl: thumbnail, markers: thumbnailMarkers } = captureThumbnailWithMarkers();
           const payload = {
             id: roomData.id,
@@ -156,7 +169,10 @@ export function bindModeToggle() {
             markHistorySaved();
             const { invalidateAssetsCatalog } = await import('./assets-catalog.js');
             invalidateAssetsCatalog();
-            notify('Changes saved successfully!', 'success');
+            notify(
+              res.unchanged ? 'No changes to save.' : 'Changes saved successfully!',
+              res.unchanged ? 'info' : 'success'
+            );
           } else {
             throw new Error(res.error || res.message || 'Unknown backend error');
           }
@@ -165,43 +181,41 @@ export function bindModeToggle() {
           notify('Error saving changes: ' + e.message, 'error');
           return;
         }
-      } else if (mode === 'cancel' && preEditState) {
-        const { loadMapData } = await import('./renderer.js');
+      }
+    } else if (mode === 'cancel' && preEditState) {
+      // Only rebuild the Konva stage if actual unsaved edits exist — avoids a 300ms freeze on clean Cancel!
+      if (mapStore.isDirty()) {
         loadMapData(preEditState, false);
-
-        const { resetHistory } = await import('./history.js');
         resetHistory(preEditState);
         const { invalidateAssetsCatalog } = await import('./assets-catalog.js');
         invalidateAssetsCatalog();
-        notify('Edit cancelled.', 'success');
       }
-
-      mapStore.setEditMode(false);
-      layout.classList.remove('is-editing');
-      const panelTitle = document.getElementById('right-panel-title');
-      if (panelTitle) panelTitle.textContent = 'Hosts';
-      btnEdit.style.display = 'flex';
-      btnCancel.style.display = 'none';
-      btnSave.style.display = 'none';
-
-      const furniturePanel = document.getElementById('furniture-catalog-panel');
-      if (furniturePanel) furniturePanel.style.display = 'none';
-
-      const { clearSelection } = await import('./explorer.js');
-      clearSelection();
-
-      document.querySelectorAll('.fp-tool-btn').forEach((b) => b.classList.remove('active'));
-      document.querySelector('.fp-tool-btn[data-tool="select"]')?.classList.add('active');
-
-      const { setActiveTool } = await import('./tools.js');
-      setActiveTool('select');
-      const { repopulateAssetsExplorer } = await import('./renderer.js');
-      repopulateAssetsExplorer();
+      notify('Edit cancelled.', 'success');
     }
 
-    const { zoomFit, setEngineEditMode } = await import('./engine.js');
+    // All exit DOM & canvas updates happen synchronously in ONE single frame so sidebar + canvas glide together!
+    clearSelection(false);
+    mapStore.setEditMode(false);
+    layout.classList.remove('is-editing');
+    const panelTitle = document.getElementById('right-panel-title');
+    if (panelTitle) panelTitle.textContent = 'Hosts';
+    btnEdit.style.display = 'flex';
+    btnCancel.style.display = 'none';
+    btnSave.style.display = 'none';
+
+    const furniturePanel = document.getElementById('furniture-catalog-panel');
+    if (furniturePanel) furniturePanel.style.display = 'none';
+
+    document.querySelectorAll('.fp-tool-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelector('.fp-tool-btn[data-tool="select"]')?.classList.add('active');
+
+    setActiveTool('select');
+    const explorerBodyEl = document.getElementById('explorer-body');
+    if (wasDirtyOnExit || !explorerBodyEl || explorerBodyEl.childElementCount === 0) {
+      refreshExplorer();
+    }
+    setEngineEditMode(false);
     zoomFit(true);
-    setEngineEditMode(mode === 'edit');
   }
 
   btnEdit.addEventListener('click', () => setMode('edit'));

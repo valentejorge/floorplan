@@ -138,6 +138,10 @@ export function renderDiffOverlay(diffResult) {
   diffResult.entries.forEach((entry) => {
     const palette = COLORS[entry.status] || COLORS.changed;
 
+    if (entry.kind === 'underlay') {
+      return;
+    }
+
     if (entry.kind === 'wall') {
       if (entry.status === 'removed' && Array.isArray(entry.before?.points)) {
         diffGroup.add(
@@ -328,8 +332,8 @@ export function focusDiffPoint(center, color = '#961b7e') {
   if (!stage || !center) return;
 
   const targetScale = Math.max(stage.scaleX() || 1, 0.95);
-  // Account for left sidebar (240px + 16px margin) in View/History mode
-  const sidebarOffset = 256;
+  // Account for left sidebar (268px + 16px margin) in View/History mode
+  const sidebarOffset = 284;
   const visibleW = Math.max(200, stage.width() - sidebarOffset);
   const targetX = sidebarOffset + visibleW / 2 - center.x * targetScale;
   const targetY = stage.height() / 2 - center.y * targetScale;

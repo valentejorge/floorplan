@@ -17,23 +17,23 @@ function buildActionsMarkup(locked) {
             : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>'
         }
       </button>
-      <button class="fp-layer-btn-up" title="Bring Forward">
+      <button type="button" class="fp-layer-btn-up" title="Bring Forward">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="18 15 12 9 6 15"></polyline>
         </svg>
       </button>
-      <button class="fp-layer-btn-down" title="Send Backward">
+      <button type="button" class="fp-layer-btn-down" title="Send Backward">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="6 9 12 15 18 9"></polyline>
         </svg>
       </button>
-      <button class="fp-layer-btn-rename" title="Rename Item">
+      <button type="button" class="fp-layer-btn-rename" title="Rename Item">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
           <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
         </svg>
       </button>
-      <button class="fp-layer-btn-delete" title="Delete Item">
+      <button type="button" class="fp-layer-btn-delete" title="Delete Item">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="3 6 5 6 21 6"></polyline>
           <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -100,7 +100,11 @@ export function renderLayersTree(layersBody, {
     const list = document.createElement('div');
     nodes.forEach((node) => {
       const data = node.getAttr('entityData') || node.getAttr('assetData') || {};
-      const id = node.id() || 'node_' + Math.random().toString(36).slice(2, 8);
+      let id = node.id();
+      if (!id) {
+        id = 'node_' + Math.random().toString(36).slice(2, 8);
+        node.id(id);
+      }
       const displayName = resolveDisplayName(node, data, label);
       const locked = isNodeLocked(node);
 
@@ -109,7 +113,7 @@ export function renderLayersTree(layersBody, {
       item.dataset.id = id;
       item.innerHTML = `
         <div class="fp-explorer__item-icon" style="background-color: ${color}"></div>
-        <div class="fp-explorer__item-name" style="flex:1;font-weight:500;">${escapeHtml(displayName)}</div>
+        <div class="fp-explorer__item-name">${escapeHtml(displayName)}</div>
         ${buildActionsMarkup(locked)}
       `;
 

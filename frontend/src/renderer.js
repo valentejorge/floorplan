@@ -336,12 +336,13 @@ export function renderAssetContent(group, asset, skinManager) {
     if (textLines.length > 0) {
       const textContent = textLines.join('\n');
       const parentRot = group.rotation() || 0;
+      const flipSign = (group.scaleX?.() || 1) < 0 ? -1 : 1;
       const stageScale = getStage()?.scaleX() || 1;
       const initialLabelScale = computeAdaptiveLabelScale(stageScale);
 
       const labelGroup = new Konva.Group({
-        rotation: -parentRot,
-        scaleX: initialLabelScale,
+        rotation: -parentRot * flipSign,
+        scaleX: initialLabelScale * flipSign,
         scaleY: initialLabelScale,
         name: 'asset-label-group',
         listening: false,
@@ -389,7 +390,7 @@ export function renderAssetContent(group, asset, skinManager) {
       labelGroup.add(labelBg);
       labelGroup.add(label);
 
-      const firstHealth = computeInventoryHealth(firstHw.last_come);
+      const firstHealth = computeInventoryHealth(firstHw.last_come_iso || firstHw.last_come);
       const dot = new Konva.Circle({
         radius: 3.5,
         fill: firstHealth.color,
@@ -404,7 +405,7 @@ export function renderAssetContent(group, asset, skinManager) {
     }
 
     // Hover Insights (Tooltip) — always bind, even without label filters
-    const primaryHealth = computeInventoryHealth(firstHw.last_come);
+    const primaryHealth = computeInventoryHealth(firstHw.last_come_iso || firstHw.last_come);
 
     group.listening(true);
     group.off('mouseenter.tooltip mousemove.tooltip mouseleave.tooltip');
@@ -439,7 +440,7 @@ export function renderAssetContent(group, asset, skinManager) {
         const ip = escapeHtml(hw.ip || '—');
         const mac = escapeHtml(hw.mac || '—');
         const user = escapeHtml(hw.username || hw.user || hw.assignee || '—');
-        const health = computeInventoryHealth(hw.last_come);
+        const health = computeInventoryHealth(hw.last_come_iso || hw.last_come);
         const divider = idx > 0 ? 'border-top:1px solid rgba(255,255,255,0.1);padding-top:8px;margin-top:4px;' : '';
         hwRows += `
           <div class="fp-tooltip__row" style="${divider}">

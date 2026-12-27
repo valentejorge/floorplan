@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   getShadowProps,
   getSurfaceShadowProps,
@@ -9,6 +9,7 @@ import {
   extractOpaqueWallSegments,
   computeWallBlockerQuads,
   collectFloorShadowCasters,
+  createFloorShadowShape,
 } from '../src/utils/shadow-pass.js';
 
 describe('architectural directional shadows', () => {
@@ -145,5 +146,88 @@ describe('architectural directional shadows', () => {
     const casters = collectFloorShadowCasters(mockFurnitureLayer, null);
     expect(casters).toHaveLength(2);
     expect(casters[0].shadow.shadowOffsetY).toBeGreaterThan(casters[1].shadow.shadowOffsetY);
+  });
+
+  it('bakes world-space floor shadows once across pan/zoom redraws and re-bakes only on geometry change', () => {
+    let casterX = 200;
+    const mockCtx = {
+      setTransform: vi.fn(),
+      clearRect: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      closePath: vi.fn(),
+      rect: vi.fn(),
+      clip: vi.fn(),
+      transform: vi.fn(),
+      fillRect: vi.fn(),
+      drawImage: vi.fn(),
+      getImageData: () => ({ data: [255, 0, 0, 255] }),
+    };
+    const fakeOffscreen = {
+      width: 0,
+      height: 0,
+      getContext: () => mockCtx,
+    };
+
+    const origCreate = document.createElement.bind(document);
+    const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag) => {
+      if (tag === 'canvas') return fakeOffscreen;
+      return origCreate(tag);
+    });
+
+    try {
+      const mockNode = {
+        visible: () => true,
+        width: () => 160,
+        height: () => 80,
+        getClassName: () => 'Rect',
+        fill: () => '#ffffff',
+        getAttr: (k) => (k === 'shadowMode' ? 'floor' : k === 'shadowHeightCm' ? 75 : null),
+        getAbsoluteTransform: () => ({
+          getMatrix: () => [1, 0, 0, 1, casterX, 150],
+          point: (p) => ({ x: casterX + p.x, y: 150 + p.y }),
+        }),
+      };
+      const mockFurnLayer = { visible: () => true, getChildren: () => [mockNode] };
+      const mockZonesLayer = { visible: () => true, getChildren: () => [] };
+      const mockWallsLayer = { visible: () => true, getChildren: () => [] };
+
+      const shape = createFloorShadowShape({
+        getStage: () => ({}),
+        getZonesLayer: () => mockZonesLayer,
+        getWallsLayer: () => mockWallsLayer,
+        getFurnitureLayer: () => mockFurnLayer,
+      });
+
+      mockCtx.clearRect.mockClear();
+      const targetDrawImage = vi.fn();
+      const targetKonvaCtx = {
+        _context: {
+          canvas: { width: 1200, height: 800 },
+          drawImage: targetDrawImage,
+        },
+      };
+
+      const sceneFunc = shape.sceneFunc();
+      // Frame 1: initial bake + composite blit
+      sceneFunc.call(shape, targetKonvaCtx);
+      // Frames 2 & 3 (camera zoom/pan — world geometry unchanged): MUST reuse baked canvas!
+      sceneFunc.call(shape, targetKonvaCtx);
+      sceneFunc.call(shape, targetKonvaCtx);
+
+      expect(mockCtx.clearRect).toHaveBeenCalledTimes(1);
+      expect(targetDrawImage).toHaveBeenCalledTimes(3);
+
+      // Frame 4 (furniture moved in world space): MUST re-bake once!
+      casterX = 280;
+      sceneFunc.call(shape, targetKonvaCtx);
+      expect(mockCtx.clearRect).toHaveBeenCalledTimes(2);
+      expect(targetDrawImage).toHaveBeenCalledTimes(4);
+    } finally {
+      createSpy.mockRestore();
+    }
   });
 });

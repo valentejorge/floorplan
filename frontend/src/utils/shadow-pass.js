@@ -262,12 +262,13 @@ function drawCasterSilhouette(ctx, caster) {
  * Builds the dedicated architectural ground-shadow Konva.Shape that renders
  * between `zonesLayer` and `wallsLayer` on `architectureLayer`.
  *
- * Uses a two-pass offscreen buffer:
- *  1. Casts lush, unified directional shadows clipped to floor zones and
- *     blocked by opaque interior/exterior wall segments.
- *  2. Punches out all floor-standing furniture silhouettes (`destination-out`)
- *     so zero chair or adjacent-desk shadows ever bleed onto desktops and
- *     anti-aliased edges suffer zero double-alpha darkening.
+ * Uses a dirty-checked world-space baked shadow map:
+ *  - Baking (Pass 1 directional shadows clipped to floor zones & opaque walls +
+ *    Pass 2 `destination-out` silhouette punch-out) runs ONLY when world geometry
+ *    changes (furniture moved/rotated/edited, wall or zone updated).
+ *  - Camera pan and wheel zoom reuse the baked world-space texture with a single
+ *    `drawImage` blit (< 0.5 ms), keeping zoom locked at 60–120 FPS and preventing
+ *    Gaussian blur radii from exploding when zoomed in.
  */
 export function createFloorShadowShape({
   getStage,
@@ -275,7 +276,191 @@ export function createFloorShadowShape({
   getWallsLayer,
   getFurnitureLayer,
 }) {
-  let scratchCanvas = null;
+  const MAX_BAKE_DIM = 2048;
+  const imageIds = new WeakMap();
+  let nextImageId = 1;
+
+  let bakedCanvas = null;
+  let bakedSignature = '';
+  let bakedBounds = null; // { x, y, width, height }
+
+  const getImageId = (img) => {
+    if (!img || typeof img !== 'object') return 0;
+    let id = imageIds.get(img);
+    if (!id) {
+      id = nextImageId++;
+      imageIds.set(img, id);
+    }
+    return id;
+  };
+
+  const buildGeometrySignature = (casters, wallSegments, zonesLayer, stage) => {
+    const parts = [];
+    for (let i = 0; i < casters.length; i++) {
+      const c = casters[i];
+      const m = c.matrix;
+      parts.push(
+        c.kind === 'image' ? getImageId(c.image) : c.fill,
+        Math.round(c.width),
+        Math.round(c.height),
+        Math.round(m[0] * 100),
+        Math.round(m[1] * 100),
+        Math.round(m[2] * 100),
+        Math.round(m[3] * 100),
+        Math.round(m[4] * 2),
+        Math.round(m[5] * 2),
+        c.shadow.shadowBlur
+      );
+    }
+    parts.push('|w|');
+    for (let i = 0; i < wallSegments.length; i++) {
+      const w = wallSegments[i];
+      parts.push(
+        Math.round(w.x1 * 2),
+        Math.round(w.y1 * 2),
+        Math.round(w.x2 * 2),
+        Math.round(w.y2 * 2)
+      );
+    }
+    parts.push('|z|');
+    if (zonesLayer && (typeof zonesLayer.visible !== 'function' || zonesLayer.visible())) {
+      zonesLayer.getChildren().forEach((z) => {
+        if (typeof z.visible === 'function' && !z.visible()) return;
+        const w = typeof z.width === 'function' ? z.width() : 0;
+        const h = typeof z.height === 'function' ? z.height() : 0;
+        if (w <= 0 || h <= 0) return;
+        const t = stage && typeof z.getAbsoluteTransform === 'function' ? z.getAbsoluteTransform(stage) : null;
+        if (t) {
+          const m = t.getMatrix();
+          parts.push(
+            Math.round(w),
+            Math.round(h),
+            Math.round(m[0] * 100),
+            Math.round(m[3] * 100),
+            Math.round(m[4] * 2),
+            Math.round(m[5] * 2)
+          );
+        } else {
+          parts.push(Math.round(z.x?.() || 0), Math.round(z.y?.() || 0), Math.round(w), Math.round(h));
+        }
+      });
+    }
+    return parts.join(',');
+  };
+
+  const computeWorldShadowBounds = (casters) => {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    for (let i = 0; i < casters.length; i++) {
+      const c = casters[i];
+      const pad = c.halfExtent + Math.max(c.shadow.shadowOffsetX, c.shadow.shadowOffsetY) + c.shadow.shadowBlur * 2.5 + 16;
+      if (c.center.x - pad < minX) minX = c.center.x - pad;
+      if (c.center.y - pad < minY) minY = c.center.y - pad;
+      if (c.center.x + pad > maxX) maxX = c.center.x + pad;
+      if (c.center.y + pad > maxY) maxY = c.center.y + pad;
+    }
+
+    if (!Number.isFinite(minX) || maxX <= minX || maxY <= minY) return null;
+    const x = Math.floor(minX);
+    const y = Math.floor(minY);
+    const width = Math.ceil(maxX - x);
+    const height = Math.ceil(maxY - y);
+    return { x, y, width, height };
+  };
+
+  const bakeShadowMap = (casters, wallSegments, zonesLayer, stage) => {
+    const bounds = computeWorldShadowBounds(casters);
+    if (!bounds) {
+      bakedBounds = null;
+      return;
+    }
+
+    const bakeScale = Math.min(1, MAX_BAKE_DIM / Math.max(bounds.width, bounds.height, 1));
+    const pixelW = Math.max(1, Math.ceil(bounds.width * bakeScale));
+    const pixelH = Math.max(1, Math.ceil(bounds.height * bakeScale));
+
+    if (!bakedCanvas) {
+      bakedCanvas = document.createElement('canvas');
+    }
+    if (bakedCanvas.width !== pixelW || bakedCanvas.height !== pixelH) {
+      bakedCanvas.width = pixelW;
+      bakedCanvas.height = pixelH;
+    }
+
+    const sCtx = bakedCanvas.getContext('2d');
+    if (!sCtx) {
+      bakedBounds = null;
+      return;
+    }
+
+    sCtx.setTransform(1, 0, 0, 1, 0, 0);
+    sCtx.clearRect(0, 0, pixelW, pixelH);
+
+    // ── Pass 1: Cast directional floor shadows in world space clipped to floor & walls ──
+    sCtx.save();
+    sCtx.setTransform(bakeScale, 0, 0, bakeScale, -bounds.x * bakeScale, -bounds.y * bakeScale);
+    clipToFloorZones(sCtx, zonesLayer, stage);
+
+    for (let i = 0; i < casters.length; i++) {
+      const caster = casters[i];
+      const { shadow, matrix } = caster;
+      const blockers = computeWallBlockerQuads(
+        caster.center,
+        caster.halfExtent,
+        shadow,
+        wallSegments
+      );
+
+      sCtx.save();
+
+      // Intersect each active wall blocker individually to avoid corner parity flips
+      for (let b = 0; b < blockers.length; b++) {
+        const q = blockers[b];
+        sCtx.beginPath();
+        sCtx.rect(-OUTER_CLIP_EXTENT, -OUTER_CLIP_EXTENT, OUTER_CLIP_EXTENT * 2, OUTER_CLIP_EXTENT * 2);
+        sCtx.moveTo(q.x1, q.y1);
+        sCtx.lineTo(q.x2, q.y2);
+        sCtx.lineTo(q.x3, q.y3);
+        sCtx.lineTo(q.x4, q.y4);
+        sCtx.closePath();
+        sCtx.clip('evenodd');
+      }
+
+      sCtx.transform(matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]);
+      sCtx.shadowColor = `rgba(15, 23, 42, ${shadow.shadowOpacity})`;
+      sCtx.shadowBlur = shadow.shadowBlur * bakeScale;
+      sCtx.shadowOffsetX = shadow.shadowOffsetX * bakeScale;
+      sCtx.shadowOffsetY = shadow.shadowOffsetY * bakeScale;
+
+      drawCasterSilhouette(sCtx, caster);
+      sCtx.restore();
+    }
+    sCtx.restore();
+
+    // ── Pass 2: Punch out furniture footprints so shadows stay strictly on floor ──
+    sCtx.save();
+    sCtx.setTransform(bakeScale, 0, 0, bakeScale, -bounds.x * bakeScale, -bounds.y * bakeScale);
+    sCtx.globalCompositeOperation = 'destination-out';
+    sCtx.shadowColor = 'rgba(0, 0, 0, 0)';
+    sCtx.shadowBlur = 0;
+    sCtx.shadowOffsetX = 0;
+    sCtx.shadowOffsetY = 0;
+
+    for (let i = 0; i < casters.length; i++) {
+      const caster = casters[i];
+      const { matrix } = caster;
+      sCtx.save();
+      sCtx.transform(matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]);
+      drawCasterSilhouette(sCtx, caster);
+      sCtx.restore();
+    }
+    sCtx.restore();
+
+    bakedBounds = bounds;
+  };
 
   return new Konva.Shape({
     name: 'furniture-shadows',
@@ -287,7 +472,11 @@ export function createFloorShadowShape({
       if (!stage || !furnitureLayer) return;
 
       const casters = collectFloorShadowCasters(furnitureLayer, stage);
-      if (casters.length === 0) return;
+      if (casters.length === 0) {
+        bakedSignature = '';
+        bakedBounds = null;
+        return;
+      }
 
       const rawCtx = konvaCtx._context;
       const targetCanvas = rawCtx?.canvas;
@@ -295,91 +484,25 @@ export function createFloorShadowShape({
         return;
       }
 
-      if (!scratchCanvas) {
-        scratchCanvas = document.createElement('canvas');
-      }
-      if (scratchCanvas.width !== targetCanvas.width || scratchCanvas.height !== targetCanvas.height) {
-        scratchCanvas.width = targetCanvas.width;
-        scratchCanvas.height = targetCanvas.height;
-      }
-
-      const sCtx = scratchCanvas.getContext('2d');
-      if (!sCtx) return;
-
-      sCtx.setTransform(1, 0, 0, 1, 0, 0);
-      sCtx.clearRect(0, 0, scratchCanvas.width, scratchCanvas.height);
-
-      const baseMatrix = rawCtx.getTransform();
-      const totalScale = Math.hypot(baseMatrix.a, baseMatrix.b) || 1;
       const zonesLayer = getZonesLayer();
       const wallsLayer = getWallsLayer();
       const wallSegments = extractOpaqueWallSegments(wallsLayer, stage);
+      const signature = buildGeometrySignature(casters, wallSegments, zonesLayer, stage);
 
-      // ── Pass 1: Cast directional floor shadows clipped to floor & walls ──
-      sCtx.save();
-      sCtx.setTransform(baseMatrix);
-      clipToFloorZones(sCtx, zonesLayer, stage);
+      if (signature !== bakedSignature || !bakedCanvas || !bakedBounds) {
+        bakeShadowMap(casters, wallSegments, zonesLayer, stage);
+        bakedSignature = signature;
+      }
 
-      for (let i = 0; i < casters.length; i++) {
-        const caster = casters[i];
-        const { shadow, matrix } = caster;
-        const blockers = computeWallBlockerQuads(
-          caster.center,
-          caster.halfExtent,
-          shadow,
-          wallSegments
+      if (bakedCanvas && bakedBounds) {
+        rawCtx.drawImage(
+          bakedCanvas,
+          bakedBounds.x,
+          bakedBounds.y,
+          bakedBounds.width,
+          bakedBounds.height
         );
-
-        sCtx.save();
-
-        // Intersect each active wall blocker individually to avoid corner parity flips
-        for (let b = 0; b < blockers.length; b++) {
-          const q = blockers[b];
-          sCtx.beginPath();
-          sCtx.rect(-OUTER_CLIP_EXTENT, -OUTER_CLIP_EXTENT, OUTER_CLIP_EXTENT * 2, OUTER_CLIP_EXTENT * 2);
-          sCtx.moveTo(q.x1, q.y1);
-          sCtx.lineTo(q.x2, q.y2);
-          sCtx.lineTo(q.x3, q.y3);
-          sCtx.lineTo(q.x4, q.y4);
-          sCtx.closePath();
-          sCtx.clip('evenodd');
-        }
-
-        sCtx.transform(matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]);
-        sCtx.shadowColor = `rgba(15, 23, 42, ${shadow.shadowOpacity})`;
-        sCtx.shadowBlur = shadow.shadowBlur * totalScale;
-        sCtx.shadowOffsetX = shadow.shadowOffsetX * totalScale;
-        sCtx.shadowOffsetY = shadow.shadowOffsetY * totalScale;
-
-        drawCasterSilhouette(sCtx, caster);
-        sCtx.restore();
       }
-      sCtx.restore();
-
-      // ── Pass 2: Punch out furniture footprints so shadows stay strictly on floor ──
-      sCtx.save();
-      sCtx.setTransform(baseMatrix);
-      sCtx.globalCompositeOperation = 'destination-out';
-      sCtx.shadowColor = 'rgba(0, 0, 0, 0)';
-      sCtx.shadowBlur = 0;
-      sCtx.shadowOffsetX = 0;
-      sCtx.shadowOffsetY = 0;
-
-      for (let i = 0; i < casters.length; i++) {
-        const caster = casters[i];
-        const { matrix } = caster;
-        sCtx.save();
-        sCtx.transform(matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]);
-        drawCasterSilhouette(sCtx, caster);
-        sCtx.restore();
-      }
-      sCtx.restore();
-
-      // ── Composite pure cast shadows onto architectureLayer ──
-      rawCtx.save();
-      rawCtx.setTransform(1, 0, 0, 1, 0, 0);
-      rawCtx.drawImage(scratchCanvas, 0, 0);
-      rawCtx.restore();
     },
   });
 }

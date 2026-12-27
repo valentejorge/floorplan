@@ -2,6 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   computeInventoryHealth,
   formatRelativeContact,
+  formatExactDateTime,
+  formatTimestampDisplay,
+  setExactTimestampMode,
+  toggleExactTimestampMode,
   hydrateAssignedHardware,
 } from '../src/utils/inventory-health.js';
 
@@ -63,5 +67,25 @@ describe('utils/inventory-health', () => {
       last_come: '2026-12-26 14:00:00',
     });
     expect(merged[1]).toMatchObject({ hardware_id: 99, hardware_name: 'MANUAL-PC' });
+  });
+
+  it('computes accurate relative and exact timestamps for UTC ISO strings and toggles cleanly', () => {
+    setExactTimestampMode(false);
+    const utcNow = new Date('2026-12-27T18:30:00Z');
+    const tenMinsEarlierUtc = '2026-12-27T18:20:00Z';
+
+    expect(formatRelativeContact(tenMinsEarlierUtc, utcNow)).toBe('10m ago');
+    expect(formatExactDateTime(tenMinsEarlierUtc)).toMatch(/2026/);
+    expect(formatExactDateTime(null)).toBe('Never');
+
+    const relDisplay = formatTimestampDisplay(tenMinsEarlierUtc, { exact: false, now: utcNow });
+    expect(relDisplay.label).toBe('10m ago');
+    expect(relDisplay.tooltip).toContain('Click for exact date & time');
+
+    toggleExactTimestampMode();
+    const absDisplay = formatTimestampDisplay(tenMinsEarlierUtc, { now: utcNow });
+    expect(absDisplay.label).toBe(formatExactDateTime(tenMinsEarlierUtc));
+    expect(absDisplay.tooltip).toContain('10m ago');
+    setExactTimestampMode(false);
   });
 });

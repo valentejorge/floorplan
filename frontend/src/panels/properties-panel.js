@@ -15,6 +15,12 @@ import { escapeHtml } from '../utils/dom.js';
 import { renderHostDetails } from './hosts-panel.js';
 import { unassignHardwareFromNode, updateWorkstationLayout } from './layout-config-panel.js';
 import { WALL_SHADOW_PRESETS } from '../furniture.js';
+import {
+  getDeviceSelectGroups,
+  getChairSelectGroups,
+  normalizeDeviceId,
+} from '../device-catalog.js';
+import { createCustomSelect } from '../utils/custom-select.js';
 
 const FLOOR_SWATCHES = [
   '#9ab8a0',
@@ -46,22 +52,6 @@ export const IT_CAPABLE_TYPES = new Set([
   'tv_wall',
   'conference_phone',
 ]);
-
-const DEVICE_OPTIONS = [
-  { value: 'none', label: 'None' },
-  { value: 'desktop_single', label: '1 Monitor' },
-  { value: 'desktop_dual', label: '2 Monitors' },
-  { value: 'laptop', label: 'Laptop' },
-  { value: 'macbook', label: 'MacBook' },
-  { value: 'printer_unit', label: 'Desk Printer' },
-  { value: 'conference_phone', label: 'Conf. Phone' },
-];
-
-const CHAIR_OPTIONS = [
-  { value: 'none', label: 'None' },
-  { value: 'office_chair', label: 'Office Chair' },
-  { value: 'executive_chair', label: 'Executive Chair' },
-];
 
 /**
  * Computes real visual `{ width, height }` in world units even for `Konva.Group` furniture
@@ -167,6 +157,7 @@ export function updatePropertiesPanel(node) {
   const itemType = data.layout?.table || data.type || node.getAttr?.('entityType') || '';
   const assigned = Array.isArray(data.assigned_hardware) ? data.assigned_hardware : [];
   const isWorkstation = isFurniture && WORKSTATION_TYPES.has(itemType);
+  const isMeetingTable = isFurniture && itemType === 'meeting_table';
   const isItCapable = isFurniture && (IT_CAPABLE_TYPES.has(itemType) || assigned.length > 0);
   const typeBadge = isZone
     ? 'Floor Zone'
@@ -212,9 +203,20 @@ export function updatePropertiesPanel(node) {
       </div>
     `;
   } else if (isFurniture) {
+    const isFlipped = (node.scaleX?.() || 1) < 0;
     contextualSection += `
       <div class="fp-inspector-section">
-        <div class="fp-text-label" style="margin-bottom:6px;">Quick Rotate</div>
+        <div class="fp-flex fp-items-center fp-justify-between" style="margin-bottom:6px;">
+          <div class="fp-text-label">Quick Rotate</div>
+          <button type="button" id="prop-flip-h" class="fp-inspector-flip-btn ${isFlipped ? 'is-active' : ''}" title="Mirror horizontally" aria-pressed="${isFlipped ? 'true' : 'false'}">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="3" x2="12" y2="21" stroke-dasharray="2 2"/>
+              <polygon points="9 7 3 12 9 17 9 7"/>
+              <polygon points="15 7 21 12 15 17 15 7"/>
+            </svg>
+            <span>Flip</span>
+          </button>
+        </div>
         <div class="fp-seg-group fp-seg-group--4" id="prop-rot-presets">
           ${[0, 90, 180, 270]
             .map(
@@ -227,30 +229,28 @@ export function updatePropertiesPanel(node) {
     `;
 
     if (isWorkstation) {
-      const curDevice = data.layout?.device || 'none';
-      const curChair = data.layout?.chair || 'none';
       contextualSection += `
         <div class="fp-inspector-section">
           <div class="fp-text-label" style="margin-bottom:6px;">Workstation Setup</div>
           <div class="fp-inspector-select-grid">
-            <label class="fp-inspector-field">
+            <div class="fp-inspector-field">
               <span>Device</span>
-              <select id="prop-workstation-device" class="fp-select fp-select--compact">
-                ${DEVICE_OPTIONS.map(
-                  (opt) =>
-                    `<option value="${opt.value}" ${curDevice === opt.value ? 'selected' : ''}>${opt.label}</option>`
-                ).join('')}
-              </select>
-            </label>
-            <label class="fp-inspector-field">
+              <div id="prop-workstation-device-slot"></div>
+            </div>
+            <div class="fp-inspector-field">
               <span>Chair</span>
-              <select id="prop-workstation-chair" class="fp-select fp-select--compact">
-                ${CHAIR_OPTIONS.map(
-                  (opt) =>
-                    `<option value="${opt.value}" ${curChair === opt.value ? 'selected' : ''}>${opt.label}</option>`
-                ).join('')}
-              </select>
-            </label>
+              <div id="prop-workstation-chair-slot"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (isMeetingTable) {
+      contextualSection += `
+        <div class="fp-inspector-section">
+          <div class="fp-text-label" style="margin-bottom:6px;">Tabletop Setup</div>
+          <div class="fp-inspector-field">
+            <span>Device</span>
+            <div id="prop-workstation-device-slot"></div>
           </div>
         </div>
       `;
@@ -410,13 +410,22 @@ export function updatePropertiesPanel(node) {
     });
   });
 
-  // Rotation presets
+  // Rotation presets & horizontal Flip/Mirror
+  const syncLabelTransform = () => {
+    const labelGroup = node.findOne?.('.asset-label-group');
+    if (!labelGroup) return;
+    const deg = node.rotation?.() || 0;
+    const flipSign = (node.scaleX?.() || 1) < 0 ? -1 : 1;
+    const absScale = Math.abs(labelGroup.scaleY?.() || 1);
+    labelGroup.rotation(-deg * flipSign);
+    labelGroup.scale({ x: absScale * flipSign, y: absScale });
+  };
+
   panel.querySelectorAll('#prop-rot-presets .fp-seg-btn').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const deg = parseInt(btn.dataset.deg, 10);
       node.rotation(deg);
-      const labelGroup = node.findOne?.('.asset-label-group');
-      if (labelGroup) labelGroup.rotation(-deg);
+      syncLabelTransform();
       panel.querySelectorAll('#prop-rot-presets .fp-seg-btn').forEach((b) => b.classList.remove('is-active'));
       btn.classList.add('is-active');
       await commitChange();
@@ -424,14 +433,48 @@ export function updatePropertiesPanel(node) {
     });
   });
 
-  // Inline Workstation Device & Chair controls (live + Undo)
-  document.getElementById('prop-workstation-device')?.addEventListener('change', async (e) => {
-    await updateWorkstationLayout(node, { device: e.target.value });
+  const flipBtn = panel.querySelector('#prop-flip-h');
+  flipBtn?.addEventListener('click', async () => {
+    const nextScaleX = -(node.scaleX?.() || 1);
+    node.scaleX(nextScaleX);
+    syncLabelTransform();
+    const flipped = nextScaleX < 0;
+    flipBtn.classList.toggle('is-active', flipped);
+    flipBtn.setAttribute('aria-pressed', flipped ? 'true' : 'false');
+    await commitChange();
+    import('./selection-bar.js').then(({ updateSelectionBar }) => updateSelectionBar());
   });
 
-  document.getElementById('prop-workstation-chair')?.addEventListener('change', async (e) => {
-    await updateWorkstationLayout(node, { chair: e.target.value });
-  });
+  // Inline Workstation / Meeting Table Device & Chair custom dropdowns (live + Undo)
+  const deviceSlot = panel.querySelector('#prop-workstation-device-slot');
+  if (deviceSlot && (isWorkstation || isMeetingTable)) {
+    const curDevice = normalizeDeviceId(data.layout?.device || 'none');
+    const deviceDropdown = createCustomSelect({
+      id: 'prop-workstation-device',
+      value: curDevice,
+      groups: getDeviceSelectGroups(isMeetingTable ? 'meeting' : 'desk'),
+      ariaLabel: 'Device',
+      onChange: async (nextDevice) => {
+        await updateWorkstationLayout(node, { device: nextDevice });
+      },
+    });
+    deviceSlot.replaceWith(deviceDropdown);
+  }
+
+  const chairSlot = panel.querySelector('#prop-workstation-chair-slot');
+  if (chairSlot && isWorkstation) {
+    const curChair = data.layout?.chair || 'none';
+    const chairDropdown = createCustomSelect({
+      id: 'prop-workstation-chair',
+      value: curChair,
+      groups: getChairSelectGroups(),
+      ariaLabel: 'Chair',
+      onChange: async (nextChair) => {
+        await updateWorkstationLayout(node, { chair: nextChair });
+      },
+    });
+    chairSlot.replaceWith(chairDropdown);
+  }
 
   // Inline OCS Asset unassign (`×`) & "+ Assign from Assets" tab jump
   panel.querySelectorAll('.fp-inspector-host-remove').forEach((btn) => {

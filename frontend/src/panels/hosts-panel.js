@@ -3,7 +3,12 @@
  */
 import { getLayerFurniture, getOverlayLayer, getTransformer } from '../engine.js';
 import { escapeHtml } from '../utils/dom.js';
-import { computeInventoryHealth } from '../utils/inventory-health.js';
+import {
+  computeInventoryHealth,
+  formatTimestampDisplay,
+  toggleExactTimestampMode,
+  syncTimestampToggleElements,
+} from '../utils/inventory-health.js';
 import { highlightFocusNode } from '../utils/focus-highlight.js';
 
 /**
@@ -29,7 +34,9 @@ export function renderHostDetails(hw, panel) {
   const ip = hw.ip || hw.ipaddr || 'N/A';
   const mac = hw.mac || 'N/A';
   const systemId = hw.hardware_id || hw.id || '';
-  const health = computeInventoryHealth(hw.last_come);
+  const lastComeRaw = hw.last_come_iso || hw.last_come || '';
+  const health = computeInventoryHealth(lastComeRaw);
+  const contactDisplay = formatTimestampDisplay(lastComeRaw);
   const lastInventory = hw.last_date ? String(hw.last_date).split(' ')[0] : 'N/A';
 
   panel.innerHTML = `
@@ -50,7 +57,11 @@ export function renderHostDetails(hw, panel) {
         <tr><th>User:</th><td>${escapeHtml(user)}</td></tr>
         <tr><th>IP:</th><td>${escapeHtml(ip)}</td></tr>
         <tr><th>MAC:</th><td>${escapeHtml(mac)}</td></tr>
-        <tr><th>Last Contact:</th><td title="${escapeHtml(hw.last_come || 'Never')}">${escapeHtml(health.relativeTime)}</td></tr>
+        <tr><th>Last Contact:</th><td>${
+          contactDisplay.isValid
+            ? `<button type="button" class="fp-time-toggle" data-ts="${escapeHtml(lastComeRaw)}" title="${escapeHtml(contactDisplay.tooltip)}">${escapeHtml(contactDisplay.label)}</button>`
+            : escapeHtml(health.relativeTime)
+        }</td></tr>
         <tr><th>Last Inventory:</th><td>${escapeHtml(lastInventory)}</td></tr>
       </table>
       ${
@@ -69,6 +80,13 @@ export function renderHostDetails(hw, panel) {
       }
     </div>
   `;
+
+  const timeToggleBtn = panel.querySelector('.fp-time-toggle');
+  timeToggleBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleExactTimestampMode();
+    syncTimestampToggleElements(document);
+  });
 }
 
 /**
@@ -115,7 +133,9 @@ export function renderHostsList(body, { selectedNodeId, onSelectNode }) {
     item.dataset.id = parentGroup.id();
 
     const hwName = typeof asset === 'object' ? asset.hardware_name || 'Unknown' : `ID: ${asset}`;
-    const health = computeInventoryHealth(typeof asset === 'object' ? asset.last_come : null);
+    const health = computeInventoryHealth(
+      typeof asset === 'object' ? asset.last_come_iso || asset.last_come : null
+    );
 
     item.innerHTML = `
       <div class="fp-explorer__item-icon" style="display:flex;align-items:center;margin-right:6px;color:var(--fp-primary,#961b7e);">

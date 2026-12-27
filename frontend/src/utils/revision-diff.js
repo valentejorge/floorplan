@@ -9,11 +9,13 @@ const SCALE_EPSILON = 0.02;
 function getArch(snapshot) {
   const snap = snapshot?.map_snapshot || snapshot || {};
   const arch = snap.architecture || snap || {};
+  const rawUnderlay = arch.underlay && typeof arch.underlay === 'object' && arch.underlay.src ? arch.underlay : null;
   return {
     floor_zones: Array.isArray(arch.floor_zones) ? arch.floor_zones : [],
     walls: Array.isArray(arch.walls) ? arch.walls : [],
     doors: Array.isArray(arch.doors) ? arch.doors : [],
     furniture: Array.isArray(arch.furniture) ? arch.furniture : [],
+    underlay: rawUnderlay,
   };
 }
 
@@ -149,6 +151,21 @@ export function computeVisualDiff(afterSnapshot, beforeSnapshot) {
         center: getRectCenter(zone),
       });
     });
+    if (afterArch.underlay) {
+      entries.push({
+        kind: 'underlay',
+        status: 'added',
+        id: 'blueprint-underlay',
+        label: afterArch.underlay.name || 'Blueprint Underlay',
+        detail: 'Initial blueprint underlay',
+        before: null,
+        after: afterArch.underlay,
+        center: {
+          x: Number(afterArch.underlay.x) || 0,
+          y: Number(afterArch.underlay.y) || 0,
+        },
+      });
+    }
 
     return {
       isInitial: true,
@@ -201,9 +218,18 @@ export function computeVisualDiff(afterSnapshot, beforeSnapshot) {
       (oldItem?.type || '') !== (item?.type || '') ||
       (oldItem?.layout?.table || '') !== (item?.layout?.table || '') ||
       (oldItem?.layout?.device || '') !== (item?.layout?.device || '') ||
-      (oldItem?.layout?.chair || '') !== (item?.layout?.chair || '');
+      (oldItem?.layout?.chair || '') !== (item?.layout?.chair || '') ||
+      Math.abs((Number(oldItem?.layout?.chair_x) || 0) - (Number(item?.layout?.chair_x) || 0)) > POS_EPSILON ||
+      Math.abs((Number(oldItem?.layout?.chair_y) || 0) - (Number(item?.layout?.chair_y) || 0)) > POS_EPSILON ||
+      Math.abs((Number(oldItem?.layout?.chair_r) || 0) - (Number(item?.layout?.chair_r) || 0)) > ROT_EPSILON ||
+      Math.abs((Number(oldItem?.layout?.device_x) || 0) - (Number(item?.layout?.device_x) || 0)) > POS_EPSILON ||
+      Math.abs((Number(oldItem?.layout?.device_y) || 0) - (Number(item?.layout?.device_y) || 0)) > POS_EPSILON ||
+      Math.abs((Number(oldItem?.layout?.device_r) || 0) - (Number(item?.layout?.device_r) || 0)) > ROT_EPSILON;
 
-    if (moved || rotated || scaled || hostsChanged || layoutChanged) {
+    const renamed = (oldItem?.name || '') !== (item?.name || '');
+    const lockChanged = Boolean(oldItem?.locked) !== Boolean(item?.locked);
+
+    if (moved || rotated || scaled || hostsChanged || layoutChanged || renamed || lockChanged) {
       const reasons = [];
       if (moved) {
         reasons.push(
@@ -224,6 +250,12 @@ export function computeVisualDiff(afterSnapshot, beforeSnapshot) {
       }
       if (scaled && !moved && !rotated) {
         reasons.push('Resized');
+      }
+      if (renamed) {
+        reasons.push(`Renamed (${oldItem?.name || 'Furniture'} → ${item?.name || 'Furniture'})`);
+      }
+      if (lockChanged) {
+        reasons.push(item?.locked ? 'Locked' : 'Unlocked');
       }
 
       entries.push({
@@ -281,11 +313,19 @@ export function computeVisualDiff(afterSnapshot, beforeSnapshot) {
     }
     const oldWall = prevWalls.get(id);
     const reshaped = !pointsEqual(oldWall?.points, wall?.points);
+    const moved =
+      Math.abs((Number(wall?.x) || 0) - (Number(oldWall?.x) || 0)) > POS_EPSILON ||
+      Math.abs((Number(wall?.y) || 0) - (Number(oldWall?.y) || 0)) > POS_EPSILON;
     const restyled = (oldWall?.wallType || 'exterior') !== (wall?.wallType || 'exterior');
-    if (reshaped || restyled) {
+    const renamed = (oldWall?.name || '') !== (wall?.name || '');
+    const lockChanged = Boolean(oldWall?.locked) !== Boolean(wall?.locked);
+    if (reshaped || moved || restyled || renamed || lockChanged) {
       const parts = [];
       if (reshaped) parts.push('Reshaped');
+      if (moved && !reshaped) parts.push('Moved');
       if (restyled) parts.push(`Style: ${oldWall?.wallType || 'exterior'} → ${wall?.wallType || 'exterior'}`);
+      if (renamed) parts.push(`Renamed (${oldWall?.name || 'Wall'} → ${wall?.name || 'Wall'})`);
+      if (lockChanged) parts.push(wall?.locked ? 'Locked' : 'Unlocked');
       entries.push({
         kind: 'wall',
         status: 'changed',
@@ -395,16 +435,26 @@ export function computeVisualDiff(afterSnapshot, beforeSnapshot) {
     const moved =
       Math.abs((Number(zone.x) || 0) - (Number(oldZone.x) || 0)) > POS_EPSILON ||
       Math.abs((Number(zone.y) || 0) - (Number(oldZone.y) || 0)) > POS_EPSILON;
-    const resized =
-      Math.abs((Number(zone.width) || 0) - (Number(oldZone.width) || 0)) > POS_EPSILON ||
-      Math.abs((Number(zone.height) || 0) - (Number(oldZone.height) || 0)) > POS_EPSILON;
+    const oldW = (Number(oldZone.width) || 0) * (Number(oldZone.scaleX) || 1);
+    const oldH = (Number(oldZone.height) || 0) * (Number(oldZone.scaleY) || 1);
+    const newW = (Number(zone.width) || 0) * (Number(zone.scaleX) || 1);
+    const newH = (Number(zone.height) || 0) * (Number(zone.scaleY) || 1);
+    const resized = Math.abs(newW - oldW) > POS_EPSILON || Math.abs(newH - oldH) > POS_EPSILON;
     const recolored = (zone.fill || '') !== (oldZone.fill || '');
+    const oldOpacity = oldZone.opacity !== undefined ? Number(oldZone.opacity) : 0.4;
+    const newOpacity = zone.opacity !== undefined ? Number(zone.opacity) : 0.4;
+    const opacityChanged = Math.abs(newOpacity - oldOpacity) > 0.01;
+    const renamed = (oldZone.name || '') !== (zone.name || '');
+    const lockChanged = Boolean(oldZone.locked) !== Boolean(zone.locked);
 
-    if (moved || resized || recolored) {
+    if (moved || resized || recolored || opacityChanged || renamed || lockChanged) {
       const parts = [];
       if (moved) parts.push('Moved');
       if (resized) parts.push('Resized');
       if (recolored) parts.push('Color changed');
+      if (opacityChanged) parts.push(`Opacity ${Math.round(oldOpacity * 100)}% → ${Math.round(newOpacity * 100)}%`);
+      if (renamed) parts.push(`Renamed (${oldZone.name || 'Floor Zone'} → ${zone.name || 'Floor Zone'})`);
+      if (lockChanged) parts.push(zone.locked ? 'Locked' : 'Unlocked');
       entries.push({
         kind: 'zone',
         status: 'changed',
@@ -432,6 +482,68 @@ export function computeVisualDiff(afterSnapshot, beforeSnapshot) {
         before: oldZone,
         after: null,
         center: getRectCenter(oldZone),
+      });
+    }
+  }
+
+  // 5. Blueprint Underlay
+  const oldUnderlay = beforeArch.underlay;
+  const newUnderlay = afterArch.underlay;
+  if (!oldUnderlay && newUnderlay) {
+    entries.push({
+      kind: 'underlay',
+      status: 'added',
+      id: 'blueprint-underlay',
+      label: newUnderlay.name || 'Blueprint Underlay',
+      detail: 'Added blueprint underlay',
+      before: null,
+      after: newUnderlay,
+      center: { x: Number(newUnderlay.x) || 0, y: Number(newUnderlay.y) || 0 },
+    });
+  } else if (oldUnderlay && !newUnderlay) {
+    entries.push({
+      kind: 'underlay',
+      status: 'removed',
+      id: 'blueprint-underlay',
+      label: oldUnderlay.name || 'Blueprint Underlay',
+      detail: 'Removed blueprint underlay',
+      before: oldUnderlay,
+      after: null,
+      center: { x: Number(oldUnderlay.x) || 0, y: Number(oldUnderlay.y) || 0 },
+    });
+  } else if (oldUnderlay && newUnderlay) {
+    const replaced = oldUnderlay.src !== newUnderlay.src;
+    const moved =
+      Math.abs((Number(newUnderlay.x) || 0) - (Number(oldUnderlay.x) || 0)) > POS_EPSILON ||
+      Math.abs((Number(newUnderlay.y) || 0) - (Number(oldUnderlay.y) || 0)) > POS_EPSILON;
+    const oldScale = Number(oldUnderlay.scale ?? 1);
+    const newScale = Number(newUnderlay.scale ?? 1);
+    const scaled = Math.abs(newScale - oldScale) > SCALE_EPSILON;
+    const oldOpacity = Number(oldUnderlay.opacity ?? 0.35);
+    const newOpacity = Number(newUnderlay.opacity ?? 0.35);
+    const opacityChanged = Math.abs(newOpacity - oldOpacity) > 0.01;
+    const visChanged = Boolean(oldUnderlay.visible ?? true) !== Boolean(newUnderlay.visible ?? true);
+    const lockChanged = Boolean(oldUnderlay.locked ?? true) !== Boolean(newUnderlay.locked ?? true);
+    const renamed = (oldUnderlay.name || '') !== (newUnderlay.name || '');
+
+    if (replaced || moved || scaled || opacityChanged || visChanged || lockChanged || renamed) {
+      const parts = [];
+      if (replaced) parts.push('Replaced blueprint');
+      if (moved) parts.push('Repositioned');
+      if (scaled) parts.push(`Scale ${Math.round(oldScale * 100)}% → ${Math.round(newScale * 100)}%`);
+      if (opacityChanged) parts.push(`Opacity ${Math.round(oldOpacity * 100)}% → ${Math.round(newOpacity * 100)}%`);
+      if (visChanged) parts.push(newUnderlay.visible ? 'Shown' : 'Hidden');
+      if (lockChanged) parts.push(newUnderlay.locked ? 'Locked' : 'Unlocked');
+      if (renamed && !replaced) parts.push(`Renamed (${oldUnderlay.name || 'Blueprint'} → ${newUnderlay.name || 'Blueprint'})`);
+      entries.push({
+        kind: 'underlay',
+        status: 'changed',
+        id: 'blueprint-underlay',
+        label: newUnderlay.name || 'Blueprint Underlay',
+        detail: parts.join(' · '),
+        before: oldUnderlay,
+        after: newUnderlay,
+        center: { x: Number(newUnderlay.x) || 0, y: Number(newUnderlay.y) || 0 },
       });
     }
   }

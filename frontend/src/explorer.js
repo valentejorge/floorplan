@@ -209,9 +209,9 @@ export function selectNodeById(nodeId) {
   updateListSelection(document.getElementById('explorer-body'));
 }
 
-export function clearSelection() {
+export function clearSelection(animate = true) {
   selectedNodeId = null;
-  clearViewSelectionRings(true);
+  clearViewSelectionRings(animate);
   fadeOutFocusHighlights(getOverlayLayer() || getLayerFurniture());
   import('./tools/wall-handles.js').then(({ clearWallVertexHandles }) => clearWallVertexHandles());
 

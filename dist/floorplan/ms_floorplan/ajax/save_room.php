@@ -20,6 +20,7 @@ try {
     echo json_encode([
         'status' => 'success',
         'revision_id' => $revisionId,
+        'unchanged' => !$ctx['engine']->didLastSaveCreateRevision(),
     ]);
 } catch (InvalidArgumentException $e) {
     floorplan_json_error(400, $e->getMessage());

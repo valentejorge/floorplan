@@ -12,8 +12,14 @@ import {
 } from '../engine.js';
 import { buildFurnitureNode } from '../furniture.js';
 import { mapStore } from '../state/map-store.js';
-import { findNearestWallSnap } from './arch-geometry.js';
-import { collectSceneWalls, renderSnapRing, clearArchHud } from './wall-handles.js';
+import { findNearestWallSnap, findNearestWallMountSnap } from './arch-geometry.js';
+import {
+  collectSceneWalls,
+  renderSnapRing,
+  clearArchHud,
+  isWallMountedType,
+  WALL_MOUNTED_SPECS,
+} from './wall-handles.js';
 
 let activeDrag = null; // { kind: 'furniture', type } | { kind: 'asset', asset }
 let ghostGroup = null;
@@ -215,14 +221,22 @@ export function updateCatalogDragPreview(worldPos) {
   if (activeDrag.kind === 'furniture') {
     const type = activeDrag.type;
     const isOpening = type === 'door' || type === 'window';
+    const isMounted = isWallMountedType(type);
 
     let x = snapToGrid(worldPos.x);
     let y = snapToGrid(worldPos.y);
     let rotation = 0;
     let wallSnapped = false;
 
-    if (isOpening && mapStore.isEffectiveSnapEnabled()) {
-      const snap = findNearestWallSnap(worldPos, collectSceneWalls(), 42);
+    if ((isOpening || isMounted) && mapStore.isEffectiveSnapEnabled()) {
+      const walls = collectSceneWalls();
+      const snap = isOpening
+        ? findNearestWallSnap(worldPos, walls, 42)
+        : findNearestWallMountSnap(worldPos, walls, {
+            backOffset: WALL_MOUNTED_SPECS[type].backOffset,
+            angleOffset: WALL_MOUNTED_SPECS[type].angleOffset,
+            maxDistance: 48,
+          });
       if (snap) {
         x = snap.x;
         y = snap.y;

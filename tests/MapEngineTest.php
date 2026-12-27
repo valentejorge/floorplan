@@ -263,6 +263,51 @@ class MapEngineTest extends TestCase
         $this->assertSame($rev1, $revisions[1]['id']);
         $this->assertSame('alice', $revisions[1]['user_id']);
         $this->assertCount(1, $revisions[1]['map_snapshot']['assets']);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', (string) $revisions[0]['created_at_iso']);
+    }
+
+    public function testSaveRoomDeduplicatesIdenticalSnapshotsAndSkipsNoOpRevisions(): void
+    {
+        $roomId = $this->engine->createLocation(null, 'room', 'Smart Save Room');
+
+        $rev1 = $this->engine->saveRoom($roomId, 1200, 800, [
+            'architecture' => [
+                'walls' => [['id' => 'w1', 'points' => [0, 0, 100, 0]]],
+                'furniture' => [['id' => 'f1', 'x' => 100, 'y' => 120]],
+                'thumbnail_markers' => ['1' => ['left' => 10, 'top' => 20, 'width' => 5, 'height' => 5]],
+            ],
+            'assets' => [['hardware_id' => 1, 'pos_x' => 100, 'pos_y' => 120, 'rotation' => 0]],
+        ], 'alice');
+        $this->assertTrue($this->engine->didLastSaveCreateRevision());
+
+        // Re-save identical semantic state with reordered keys and different volatile thumbnail_markers
+        $revRepeat = $this->engine->saveRoom($roomId, 1200, 800, [
+            'architecture' => [
+                'furniture' => [['y' => 120, 'x' => 100, 'id' => 'f1']],
+                'walls' => [['points' => [0, 0, 100, 0], 'id' => 'w1']],
+                'thumbnail_markers' => ['1' => ['left' => 12, 'top' => 22, 'width' => 6, 'height' => 6]],
+            ],
+            'assets' => [['rotation' => 0, 'pos_y' => 120, 'pos_x' => 100, 'hardware_id' => 1]],
+        ], 'bob');
+
+        $this->assertSame($rev1, $revRepeat);
+        $this->assertFalse($this->engine->didLastSaveCreateRevision());
+        $this->assertCount(1, $this->engine->getRevisions($roomId));
+
+        // Making a real change (adding a blueprint underlay) creates a new revision
+        $tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+        $rev2 = $this->engine->saveRoom($roomId, 1200, 800, [
+            'architecture' => [
+                'walls' => [['id' => 'w1', 'points' => [0, 0, 100, 0]]],
+                'furniture' => [['id' => 'f1', 'x' => 100, 'y' => 120]],
+                'underlay' => ['src' => $tinyPng, 'name' => 'plan.png', 'opacity' => 0.35, 'scale' => 1],
+            ],
+            'assets' => [['hardware_id' => 1, 'pos_x' => 100, 'pos_y' => 120, 'rotation' => 0]],
+        ], 'bob');
+
+        $this->assertGreaterThan($rev1, $rev2);
+        $this->assertTrue($this->engine->didLastSaveCreateRevision());
+        $this->assertCount(2, $this->engine->getRevisions($roomId));
     }
 
     public function testRestoreRevisionRevertsRoomStateAndRecordsNewAuditEntry(): void

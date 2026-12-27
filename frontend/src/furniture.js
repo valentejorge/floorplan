@@ -1,5 +1,6 @@
 import Konva from 'konva';
 import { skinManager } from './skins.js';
+import { buildDeviceHeightMap, buildSurfaceDeviceTypeSet } from './device-catalog.js';
 
 // ── Height Map ────────────────────────────────────────────────────────────────
 // Real-world approximate heights in cm for each asset type.
@@ -35,16 +36,8 @@ export const ASSET_HEIGHT_CM = {
   executive_chair:        95,
   meeting_chairs_4:       85,
   meeting_chairs_6:       85,
-  // IT Devices (tabletop / surface elevation)
-  desktop_single:         45,
-  desktop_dual:           45,
-  laptop:                 5,
-  macbook:                5,
-  server_unit:            4,    // 1U = 4.4 cm
-  switch_unit:            4,
-  printer_unit:           35,
-  monitor_wall:           5,
-  conference_phone:       10,
+  // IT Devices (tabletop / surface elevation — derived from device-catalog.js)
+  ...buildDeviceHeightMap(),
   // Architecture
   door:                   210,
   window:                 120,
@@ -57,17 +50,7 @@ export const DEFAULT_HEIGHT_CM = 75; // fallback for unknown types
  * on the floor. They render crisp tabletop contact shadows directly on
  * `furnitureLayer` instead of casting into the floor-level ground-shadow pass.
  */
-export const SURFACE_DEVICE_TYPES = new Set([
-  'desktop_single',
-  'desktop_dual',
-  'laptop',
-  'macbook',
-  'server_unit',
-  'switch_unit',
-  'printer_unit',
-  'monitor_wall',
-  'conference_phone',
-]);
+export const SURFACE_DEVICE_TYPES = buildSurfaceDeviceTypeSet();
 
 /**
  * Shared architectural wall shadow styles aligned with the global top-left

@@ -165,6 +165,64 @@ export function findNearestWallSnap(point, walls, maxDistance = 36) {
 }
 
 /**
+ * Finds the nearest wall segment within `maxDistance` to mount a flush wall fixture
+ * (TV, Whiteboard, AC Unit) so its visible back sits cleanly against the wall's inner
+ * face (zero floating gap, zero wall overlap) and auto-rotates to face into the room.
+ *
+ * @param {{x: number, y: number}} point
+ * @param {Array<{points?: number[], x?: number, y?: number, scaleX?: number, scaleY?: number, strokeWidth?: number, id?: string}>} walls
+ * @param {{backOffset?: number, angleOffset?: number, maxDistance?: number}} [options]
+ * @returns {{x: number, y: number, angleDeg: number, dist: number, wallId: string|null}|null}
+ */
+export function findNearestWallMountSnap(point, walls, options = {}) {
+  if (!point || !Array.isArray(walls)) return null;
+
+  const { backOffset = 5, angleOffset = 0, maxDistance = 48 } = options;
+  let best = null;
+
+  for (const wall of walls) {
+    const verts = extractWallVertices(wall);
+    const wallHalf = (Number(wall?.strokeWidth) || 10) / 2;
+
+    for (let i = 0; i < verts.length - 1; i++) {
+      const a = verts[i];
+      const b = verts[i + 1];
+      const abx = b.x - a.x;
+      const aby = b.y - a.y;
+      const len = Math.hypot(abx, aby);
+      if (len < 1e-3) continue;
+
+      const proj = projectPointToSegment(point, a.x, a.y, b.x, b.y);
+      if (proj.dist > maxDistance) continue;
+
+      const ux = abx / len;
+      const uy = aby / len;
+      const cross = ux * (point.y - a.y) - uy * (point.x - a.x);
+      const side = cross >= 0 ? 1 : -1;
+
+      // Unit outward normal pointing from the wall centerline toward the pointer
+      const nx = side * -uy;
+      const ny = side * ux;
+      const flushOffset = wallHalf + backOffset;
+      const rawDeg = (Math.atan2(ny, nx) * 180) / Math.PI - 90 + angleOffset;
+      const angleDeg = Math.round(((rawDeg % 360) + 360) % 360);
+
+      if (!best || proj.dist < best.dist) {
+        best = {
+          x: Number((proj.x + nx * flushOffset).toFixed(1)),
+          y: Number((proj.y + ny * flushOffset).toFixed(1)),
+          angleDeg,
+          dist: proj.dist,
+          wallId: wall?.id ? String(wall.id) : null,
+        };
+      }
+    }
+  }
+
+  return best;
+}
+
+/**
  * Inserts a new vertex `(x, y)` into a flat Konva points array right after segment index `segmentIndex`.
  *
  * @param {number[]} points

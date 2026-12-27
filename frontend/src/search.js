@@ -345,18 +345,6 @@ export function bindSearch() {
     if (e.key === '/' || e.key === 'i') {
       e.preventDefault();
       input?.focus();
-      return;
-    }
-
-    const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
-    const isCmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
-
-    if (isCmdOrCtrl && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-      e.preventDefault();
-      import('./history.js').then(({ undo }) => undo());
-    } else if (isCmdOrCtrl && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
-      e.preventDefault();
-      import('./history.js').then(({ redo }) => redo());
     }
   });
 
